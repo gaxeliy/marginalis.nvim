@@ -112,6 +112,10 @@ never be wiped by accident.
 `<leader>Rv`  floating preview of the note on the current line
 `]R` / `[R`   next / previous (visible) note in the buffer
 
+For a multi-line note, edit/clear/preview/send work from any line of its
+range (the anchor line is used for headers and export); adding a note still
+checks only the anchor line for duplicates.
+
 Inside the review buffer: `gy` copies the (edited) review copy to the `+`
 register, `<CR>` jumps to the note under the cursor, `q` closes.
 

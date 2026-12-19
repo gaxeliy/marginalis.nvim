@@ -21,7 +21,10 @@ ready-to-paste LLM context.
   buffer — tweak the wording freely, then `gy` copies the (edited) review
   copy to the system clipboard. There is NO two-way sync: the canonical
   notes stay in the store and are untouched by review-buffer edits.
-- Line ranges: use visual mode (`v` / `V`) before `<leader>Ra`.
+- Line ranges: use visual mode (`v` / `V`) before `<leader>Ra`. Multi-line
+  notes are addressable from any line of their range: edit, clear, preview
+  and send use the note's anchor line for rendering and export, while
+  `add_comment` duplicate refusal still checks only the anchor line.
 - Toggle comment visibility per buffer — clean reading, hidden notes still export.
 - Floating preview of the note above the cursor (keybind, or `on_hover` via CursorHold).
 - Optional JSON persistence: comments survive restarts and follow code edits
@@ -248,7 +251,7 @@ it — resolve the agent's dialog first.
 tests/run.sh        # PASS / SKIP / FAIL per suite, exit code 1 on failure
 tests/matrix.sh     # the suite on pinned Neovim versions (portable builds,
                     # cached in ~/.cache — the system nvim is untouched)
-tests/mutate.sh     # mutation testing: 49 targeted mutations must all be killed
+tests/mutate.sh     # mutation testing: 55 targeted mutations must all be killed
 ```
 
 `core` and `fuzz` always run headlessly (plugin only). `telescope` and

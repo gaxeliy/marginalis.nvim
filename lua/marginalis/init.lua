@@ -551,6 +551,32 @@ local function find_comment_at_line(bufnr, line)
   return nil, nil
 end
 
+-- Returns id, payload, anchor_line for the note addressed by the cursor.
+-- An exact anchor match wins; otherwise a multi-line note whose range
+-- covers `line` (anchor < line <= end_line) is used. When ranges overlap,
+-- the note with the nearest anchor above the cursor (greatest anchor_line)
+-- wins. The anchor line is returned separately so callers never render,
+-- export or re-anchor the note at the cursor line.
+local function find_comment_for_cursor(bufnr, line)
+  local marks = vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, {})
+  local best_id, best_payload, best_anchor
+  for _, m in ipairs(marks) do
+    local payload = comment_data[m[1]]
+    if payload then
+      local anchor = m[2] + 1
+      if anchor == line then
+        return m[1], payload, anchor
+      end
+      local end_line = math.max(anchor, tonumber(payload.end_line) or anchor)
+      if line > anchor and line <= end_line
+        and (best_anchor == nil or anchor > best_anchor) then
+        best_id, best_payload, best_anchor = m[1], payload, anchor
+      end
+    end
+  end
+  return best_id, best_payload, best_anchor
+end
+
 local function delete_comment(bufnr, uid)
   pcall(vim.api.nvim_buf_del_extmark, bufnr, ns, uid)
   clear_range_marks(bufnr, uid)
@@ -692,14 +718,15 @@ function M.add_comment()
   end)
 end
 
---- Edit the comment anchored to the current line (text pre-filled).
---- <C-c> (interrupt) is treated as cancel, not an error.
+--- Edit the note addressed by the cursor (anchor line or any line of its
+--- range; text pre-filled). <C-c> (interrupt) is treated as cancel, not an
+--- error.
 function M.edit_comment()
   local bufnr = vim.api.nvim_get_current_buf()
-  local line = vim.fn.line '.'
-  local id, payload = find_comment_at_line(bufnr, line)
+  local cursor_line = vim.fn.line '.'
+  local id, payload, anchor_line = find_comment_for_cursor(bufnr, cursor_line)
   if not id then
-    vim.notify('marginalis: no comment on line ' .. line, vim.log.levels.WARN)
+    vim.notify('marginalis: no comment on line ' .. cursor_line, vim.log.levels.WARN)
     return
   end
   local CANCEL = '\27'
@@ -711,16 +738,17 @@ function M.edit_comment()
   if not ok or new_text == CANCEL or new_text == '' or new_text == payload.text then
     return -- cancelled or interrupted: keep the note as it was
   end
-  local end_line = tonumber(payload.end_line) or line
-  render_extmark(bufnr, id, line, end_line, new_text, not hidden[id])
+  local end_line = math.max(anchor_line, tonumber(payload.end_line) or anchor_line)
+  render_extmark(bufnr, id, anchor_line, end_line, new_text, not hidden[id])
   update_store_entry(buffer_path(bufnr), id, { text = new_text })
 end
 
---- Remove the comment anchored to the current line.
+--- Remove the comment addressed by the cursor (its anchor line or any line
+--- of its multi-line range).
 function M.clear_current_comment()
   local bufnr = vim.api.nvim_get_current_buf()
   local line = vim.fn.line '.'
-  local id = find_comment_at_line(bufnr, line)
+  local id = find_comment_for_cursor(bufnr, line)
   if not id then
     vim.notify('marginalis: no comment on line ' .. line, vim.log.levels.WARN)
     return
@@ -833,12 +861,13 @@ local function close_preview()
   preview_buf = nil
 end
 
---- Show the comment anchored to the current line in a floating window
---- above the cursor. Closes on cursor move / leaving the buffer / insert.
+--- Show the note addressed by the cursor (anchor line or any line of its
+--- range) in a floating window above the cursor. Closes on cursor move /
+--- leaving the buffer / insert.
 function M.preview_comment()
   local bufnr = vim.api.nvim_get_current_buf()
   local line = vim.fn.line '.'
-  local id, payload = find_comment_at_line(bufnr, line)
+  local id, payload, anchor_line = find_comment_for_cursor(bufnr, line)
   if not id then
     vim.notify('marginalis: no comment on line ' .. line, vim.log.levels.WARN)
     return
@@ -846,8 +875,8 @@ function M.preview_comment()
   close_preview()
 
   local path = buffer_path(bufnr)
-  local end_line = tonumber(payload.end_line) or line
-  local range = end_line > line and (line .. '-' .. end_line) or tostring(line)
+  local end_line = math.max(anchor_line, tonumber(payload.end_line) or anchor_line)
+  local range = end_line > anchor_line and (anchor_line .. '-' .. end_line) or tostring(anchor_line)
   local header = ('%s:%s'):format(to_relpath(path), range)
 
   local content = { header, '' }
@@ -1245,8 +1274,9 @@ local function send_text_to_opencode(text, comments)
   end)
 end
 
---- Send the note on the current line to an OpenCode agent via Herdr.
---- On successful delivery the note is removed from the buffer and store.
+--- Send the note addressed by the cursor (anchor line or any line of its
+--- range) to an OpenCode agent via Herdr. On successful delivery the note is
+--- removed from the buffer and store.
 function M.send_current_comment()
   local bufnr = vim.api.nvim_get_current_buf()
   if not is_normal_buffer(bufnr) then
@@ -1254,18 +1284,19 @@ function M.send_current_comment()
     return
   end
   local line = vim.fn.line '.'
-  local id, payload = find_comment_at_line(bufnr, line)
+  local id, payload, anchor_line = find_comment_for_cursor(bufnr, line)
   if not id or not payload then
     vim.notify('marginalis: no comment on line ' .. line, vim.log.levels.WARN)
     return
   end
   local path = buffer_path(bufnr)
+  local end_line = math.max(anchor_line, tonumber(payload.end_line) or anchor_line)
   local comment = {
     bufnr = bufnr,
     abspath = path,
     relpath = to_relpath(path),
-    line = line,
-    end_line = math.max(line, tonumber(payload.end_line) or line),
+    line = anchor_line,
+    end_line = end_line,
     text = payload.text,
     uid = id,
   }
@@ -1625,7 +1656,7 @@ local function setup_autocmds()
       callback = function()
         local bufnr = vim.api.nvim_get_current_buf()
         if not is_normal_buffer(bufnr) then return end
-        local _, payload = find_comment_at_line(bufnr, vim.fn.line '.')
+        local _, payload = find_comment_for_cursor(bufnr, vim.fn.line '.')
         if payload then
           M.preview_comment()
         else

@@ -67,6 +67,12 @@ MUTATIONS=(
   'migration_fallback|legacy store fallback removed|if not vim.uv.fs_stat(cfg.json_path) and legacy_json_path then|if false then|1'
   'migration_new_wins|existing new store no longer wins over legacy|if not vim.uv.fs_stat(cfg.json_path) and legacy_json_path then|if legacy_json_path then|1'
   'migration_mark|legacy store no longer marked .migrated|local migrated = legacy_json_path .. %Q.migrated%Q|local migrated = legacy_json_path|1'
+  'cursor_range_match|range notes no longer match cursor lines below the anchor|if line > anchor and line <= end_line|if line > anchor and false|1'
+  'cursor_overlap_nearest|overlapping ranges pick the farthest anchor instead of the nearest|and (best_anchor == nil or anchor > best_anchor) then|and (best_anchor == nil or anchor < best_anchor) then|1'
+  'cursor_edit_anchor|edit from a range line re-anchors the note at the cursor|render_extmark(bufnr, id, anchor_line, end_line, new_text, not hidden[id])|render_extmark(bufnr, id, cursor_line, end_line, new_text, not hidden[id])|1'
+  'cursor_preview_range|preview header uses cursor line instead of anchor line|local range = end_line > anchor_line and (anchor_line .. %Q-%Q .. end_line) or tostring(anchor_line)|local range = end_line > anchor_line and (line .. %Q-%Q .. end_line) or tostring(anchor_line)|1'
+  'cursor_send_range|send from a range line exports cursor line as note start|line = anchor_line,|line = line,|1'
+  'add_comment_cursor_guard|add_comment duplicate refusal treats range lines as occupied|if find_comment_at_line(bufnr, line) then|if find_comment_for_cursor(bufnr, line) then|1'
 )
 
 run_core() {
