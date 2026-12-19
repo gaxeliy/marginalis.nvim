@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Mutation testing for marginalia.nvim — homegrown, no frameworks.
+# Mutation testing for marginalis.nvim — homegrown, no frameworks.
 #
-# For each mutation below: apply it to lua/marginalia/init.lua, run the core
+# For each mutation below: apply it to lua/marginalis/init.lua, run the core
 # suite, and EXPECT failure. A mutation that SURVIVES means no test pins the
 # mutated behavior — a coverage hole (or a test that passes regardless).
 #
@@ -12,9 +12,9 @@
 set -u
 cd "$(dirname "$0")/.."
 
-BACKUP="$(mktemp /tmp/marginalia_init_backup.XXXXXX)"
-cp lua/marginalia/init.lua "$BACKUP"
-restore() { cp "$BACKUP" lua/marginalia/init.lua; }
+BACKUP="$(mktemp /tmp/marginalis_init_backup.XXXXXX)"
+cp lua/marginalis/init.lua "$BACKUP"
+restore() { cp "$BACKUP" lua/marginalis/init.lua; }
 trap restore EXIT
 
 MUTATIONS=(
@@ -25,8 +25,8 @@ MUTATIONS=(
   'range_text_dropped|range note text extmark loses its content|virt_lines = build_virt_lines(text, line, end_line),|virt_lines = {},|1'
   'range_signs|continuation signs dropped|sign_text = %Q│%Q|sign_text = %Q%Q|1'
   'range_priority|range markers stop yielding (priority raised)|RANGE_PRIORITY = 1|RANGE_PRIORITY = 100|1'
-  'sign_hl|sign highlight group dropped|sign_hl_group = visible and %QMarginaliaSign%Q or nil|sign_hl_group = nil|1'
-  'self_heal|live extmarks stop syncing into the store|m[1], true)|m[1], false)|1'
+  'sign_hl|sign highlight group dropped|sign_hl_group = visible and %QMarginalisSign%Q or nil|sign_hl_group = nil|1'
+  'self_heal|live extmarks stop re-creating/updating missing store entries|if not e then|if false then|2'
   'dup_refusal|one-note-per-line refusal removed|if find_comment_at_line(bufnr, line) then|if false then|1'
   'no_warn|clipboard warning never fires|if not clipboard_available() then|if false then|1'
   'no_fallback|unnamed-register fallback write removed|vim.fn.setreg(%Q%D%Q, text) -- fallback|do end|1'
@@ -47,6 +47,26 @@ MUTATIONS=(
   'project_scope|collection no longer scoped to the project root|if in_project(c.abspath, root) then|if true then|1'
   'clear_project_partial|project wipe deletes only the first comment|for _, m in ipairs(marks) do|for _, m in ipairs({ marks[1] }) do|2'
   'clear_project_no_warn|wipe on an empty project no longer warns|if removed == 0 then|if false then|1'
+  'anchor_window|anchor search limited back to +/-25 lines|for i = 1, #trimmed do|for i = math.max(1, wanted - 25), math.min(#trimmed, wanted + 25) do|1'
+  'context_score|anchor context score ignored in selection|score > best_score|false|1'
+  'context_save|add_comment stops storing anchor context|local before, after = anchor_context(bufnr, line)|local before, after = {}, {}|1'
+  'load_context|stored anchor context dropped on store load|for _, s in ipairs(value) do|for _, s in ipairs({}) do|1'
+  'anchor_tie|nearest tie-break removed|or (score == best_score and dist < best_dist) then|or false then|1'
+  'blank_anchor|blank-line anchors treated as missing again|if anchor == nil then return wanted, false end|if not anchor or anchor == %Q%Q then return wanted, false end|1'
+  'unanchor_flag|failed-restore protection flag dropped|unanchored[e.uid] = true|unanchored[e.uid] = nil|1'
+  'send_only_opencode|OpenCode-only candidate filter removed|program == OPENCODE_AGENT|program ~= nil|1'
+  'send_self_exclude|own terminal no longer excluded from candidates|t.address ~= self_id|t.address ~= nil|1'
+  'send_subagent|sub-agent exclusion (parent check) removed|local is_subagent = type(detail.parent) == %Qstring%Q and detail.parent ~= %Q%Q|local is_subagent = false|1'
+  'send_parent_nil|JSON-null parent treated as sub-agent|local is_subagent = type(detail.parent) == %Qstring%Q and detail.parent ~= %Q%Q|local is_subagent = detail.parent ~= nil|1'
+  'send_space_filter|same-space candidate check removed|if dspace == space then|if true then|1'
+  'send_tab_priority|same-tab preference ignored|local pool = #in_tab > 0 and in_tab or in_space|local pool = in_space|1'
+  'send_tab_split|tab candidates mixed into the space pool|local list = (dtab ~= nil and dtab == tab) and in_tab or in_space|local list = in_space|1'
+  'send_delete_success|successful send stops removing notes|pcall(delete_comment_object, c)|pcall(function() end, c)|1'
+  'send_no_env|missing HC_TERMINAL_ID guard removed|if not self_id or self_id == %Q%Q then|if false then|1'
+  'send_result_check|send failure exit code treated as success|if res.code == 0 then|if true then|1'
+  'migration_fallback|legacy store fallback removed|if not vim.uv.fs_stat(cfg.json_path) and legacy_json_path then|if false then|1'
+  'migration_new_wins|existing new store no longer wins over legacy|if not vim.uv.fs_stat(cfg.json_path) and legacy_json_path then|if legacy_json_path then|1'
+  'migration_mark|legacy store no longer marked .migrated|local migrated = legacy_json_path .. %Q.migrated%Q|local migrated = legacy_json_path|1'
 )
 
 run_core() {
@@ -78,7 +98,7 @@ for spec in "${MUTATIONS[@]}"; do
   old="${old//%Q/$SQ}"; old="${old//%D/$DQ}"
   new="${new//%Q/$SQ}"; new="${new//%D/$DQ}"
   restore
-  if ! apply lua/marginalia/init.lua "$old" "$new" "${nth:-1}"; then
+  if ! apply lua/marginalis/init.lua "$old" "$new" "${nth:-1}"; then
     echo "ERROR mutation $name: pattern not found (occurrence $nth)"
     survivors=$((survivors + 1))
     continue

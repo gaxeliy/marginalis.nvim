@@ -1,0 +1,224 @@
+*marginalis.txt*	Margin notes for code review in Neovim
+                                                     *marginalis.nvim*
+                                                     v0.1.0
+
+marginalis.nvim leaves comments anchored to code lines, navigates between
+them, exports everything to the system clipboard as ready-to-paste LLM
+context, and can send notes to an OpenCode agent through Herdr.
+
+==============================================================================
+CONTENTS                                             *marginalis-contents*
+
+    1. Introduction ........................ |marginalis-introduction|
+    2. Requirements ........................ |marginalis-requirements|
+    3. Setup ............................... |marginalis-setup|
+    4. Keymaps ............................. |marginalis-keymaps|
+    5. API ................................. |marginalis-api|
+    6. Export format ....................... |marginalis-export|
+    7. Send to OpenCode (Herdr) ............ |marginalis-send|
+    8. Persistence ......................... |marginalis-persistence|
+    9. Health .............................. |marginalis-health|
+   10. License ............................. |marginalis-license|
+
+
+==============================================================================
+1. INTRODUCTION                                      *marginalis-introduction*
+
+Comments are extmarks: a `⚑` sign in the signcolumn and a virt_lines banner
+below the target line (the review-tool convention — a note on line 1 stays
+visible). Multi-line notes get a range marker: a muted tint under the whole
+range (`range_marker = 'tint'`, the default), `│` continuators in the
+signcolumn (`'signs'`), or both (`'both'`). The note text hangs below the
+range END (the GitHub/VSCode review-thread convention: the tinted block
+stays contiguous, the note reads after it).
+
+Add a note with `<leader>Ra` in normal mode (current line) or visual mode
+(the selection becomes a line range). Comment payloads live in a Lua table
+keyed by the extmark id, the same approach |vim.diagnostic| uses.
+
+==============================================================================
+2. REQUIREMENTS                                      *marginalis-requirements*
+
+- Neovim >= 0.10
+- Telescope is optional. When it is missing or fails to start, the quickfix
+  list is used instead. Telescope's own Neovim requirement applies (e.g.
+  telescope.nvim as of 2026 needs Neovim >= 0.11.7).
+- A clipboard provider for the `+` register (X11/Wayland: `xclip`/`wl-copy`;
+  see `:checkhealth provider`).
+- OpenCode + Herdr are optional: sending notes (`|marginalis-send|`) needs
+  the `hc` CLI in `PATH` and Neovim running inside a Herdr terminal.
+
+==============================================================================
+3. SETUP                                                *marginalis-setup*
+
+>lua
+    require('marginalis').setup {
+      keymaps = {
+        add       = '<leader>Ra',
+        edit      = '<leader>Re',
+        clear     = '<leader>Rc',
+        clear_all = '<leader>RC',
+        export    = '<leader>Rx',
+        send      = '<leader>Rs',
+        send_all  = '<leader>RS',
+        pick      = '<leader>Rp',
+        review    = '<leader>Rb',
+        toggle    = '<leader>Rt',
+        preview   = '<leader>Rv',
+        next      = ']R',
+        prev      = '[R',
+      },
+      sign_text = '⚑',
+      range_marker = 'tint',   -- 'tint' | 'signs' | 'both'
+      include_code = false,    -- export: append the code lines ("  > ")
+      context_lines = 0,       -- export: +/- N context lines ("  ~ ") and
+                               -- also the code lines ("  > ") when > 0
+      persist = true,
+      json_path = nil,         -- default: stdpath('data')/marginalis.json
+      project_root = nil,      -- default: the directory nvim was opened in
+      preview = {
+        on_hover = false,
+        border = 'rounded',
+      },
+      telescope = {},          -- overrides for pickers.new()
+    }
+<
+
+Set any keymap to `false` to disable it. `include_code` and
+`preview.on_hover` are opt-in.
+
+PROJECT SCOPE                                    *marginalis-project-scope*
+
+The store is one global JSON keyed by absolute file path, but every "work
+on one project at a time" feature is scoped to the directory Neovim was
+opened in (`project_root`, captured at setup): export, sending all notes,
+the review buffer, the picker, and clear-all only see notes whose files
+live under that root. Notes from other projects stay in the store and can
+never be wiped by accident.
+
+==============================================================================
+4. KEYMAPS                                            *marginalis-keymaps*
+
+`<leader>Ra`  add note (normal = current line, visual = range)
+`<leader>Re`  edit note on the current line
+`<leader>Rc`  clear note on the current line
+`<leader>RC`  clear ALL notes in the current project
+`<leader>Rx`  export all notes to the clipboard
+`<leader>Rs`  send current note to OpenCode via Herdr and remove it
+`<leader>RS`  send ALL project notes to OpenCode via Herdr and remove them
+`<leader>Rp`  pick notes (Telescope / quickfix)
+`<leader>Rb`  review buffer: all notes in one editable place
+`<leader>Rt`  toggle note visibility in the current buffer
+`<leader>Rv`  floating preview of the note on the current line
+`]R` / `[R`   next / previous (visible) note in the buffer
+
+Inside the review buffer: `gy` copies the (edited) review copy to the `+`
+register, `<CR>` jumps to the note under the cursor, `q` closes.
+
+==============================================================================
+5. API                                                    *marginalis-api*
+
+>lua
+    local mg = require('marginalis')
+    mg.add_comment()
+    mg.edit_comment()
+    mg.clear_current_comment()
+    mg.toggle_comments()
+    mg.preview_comment()
+    mg.next_comment() / mg.prev_comment()
+    mg.pick_comments()
+    mg.export_to_clipboard()
+    mg.open_review()             -- review buffer: open
+    mg.copy_review()             -- copy the review copy to clipboard
+    mg.close_review()            -- close the review buffer
+    mg.send_current_comment()    -- send cursor-line note via Herdr; removes it
+    mg.send_all_comments()       -- send all project notes via Herdr; removes them
+    mg.delete_comment(comment)   -- object from get_all_comments()
+    mg.get_all_comments()        -- current project only
+    mg.clear_project_comments()  -- wipe every note under project_root
+    mg.flush_store()             -- synchronous store write
+<
+
+`get_all_comments()` returns a list sorted by path, then line:
+`{ abspath, relpath, line, end_line, text, uid, bufnr? }`.
+
+==============================================================================
+6. EXPORT FORMAT                                    *marginalis-export*
+
+>text
+    lua/custom/plugins/diffview.lua:19 diffview_close should use a command
+    lua/custom/plugins/diffview.lua:20-25 this block duplicates the config
+<
+
+With `include_code = true` each entry also gets the commented lines
+(prefixed `  > `). With `context_lines = N` each entry also gets +/- N
+context lines (prefixed `  ~ `) and the commented code lines (`  > `), even
+when `include_code = false`.
+
+==============================================================================
+7. SEND TO OPENCODE (HERDR)                               *marginalis-send*
+
+Requires Herdr (desktop app) with `hc` available in `PATH` and Neovim
+running inside a Herdr terminal (`$HC_TERMINAL_ID` is set). Notes are sent
+through the Herdr bridge (`hc` CLI), so the target agent receives them as a
+pasted prompt in its terminal. `:checkhealth marginalis` reports whether
+Herdr was detected and `hc` is available.
+
+Targeting:
+- Only terminals whose Herdr-reported program/app is OpenCode are considered;
+  shells, Claude Code, etc. are ignored.
+- Only the current tab and other tabs of the current space are searched.
+  The current tab wins; if it has no OpenCode terminal, another tab of the
+  same space is used. Other spaces are never searched.
+- The Neovim terminal itself and sub-agents (`parent ~= nil`) are excluded.
+- Exactly one candidate in the winning scope is used immediately; multiple
+  candidates open `vim.ui.select` (Herdr location label, status, cwd,
+  terminal address).
+- If no OpenCode agent is found in the current tab/space, Neovim is not
+  inside Herdr, or `hc` fails, a warning is shown and nothing is sent or
+  removed.
+
+Sending uses the same format as `export_to_clipboard`: send-all sends the
+project export, send-current sends just the cursor note's entry (both respect
+`include_code` and `context_lines`). After a successful `hc send`, the sent
+notes are removed from their buffers and the store. Cancelling the picker or
+any failure keeps the notes untouched. `hc send` refuses to type into a
+blocked agent unless forced; the plugin never forces it — resolve the
+agent's dialog first.
+
+==============================================================================
+8. PERSISTENCE                                  *marginalis-persistence*
+
+- File: `stdpath('data')/marginalis.json`, format
+  `{"version":1,"files":{...}}`.
+- One-time migration: if the default `marginalis.json` is absent and a legacy
+  `marginalia.json` exists, its notes are loaded, written to
+  `marginalis.json`, and the old file is renamed to `marginalia.json.migrated`.
+  An explicitly configured `json_path` is used as is (no fallback), and an
+  existing new store is never replaced by the legacy one.
+- Writes are crash-safe: the new content is written to a `tmp` file, the
+  previous content is copied to `.bak`, then the `tmp` file is renamed over
+  the store.
+- Foreign/corrupt stores are ignored: the plugin loads an empty store and
+  never crashes; unreadable bytes are preserved as `<path>.unreadable`.
+- Restore stores up to 3 trimmed context lines before and after the anchor.
+  On reload the anchor line is searched across the whole buffer; matching
+  context lines rank candidates, and ties pick the line closest to the
+  stored position. Legacy entries without context fall back to whole-buffer
+  anchor search.
+- Two concurrent Neovim instances both writing the store: last write wins
+  (documented limitation).
+
+==============================================================================
+9. HEALTH                                              *marginalis-health*
+
+Run `:checkhealth marginalis` to verify the Neovim version, the setup
+state, store writability, the clipboard provider, and optional
+integrations (Telescope, which-key, Herdr/`hc`).
+
+==============================================================================
+10. LICENSE                                           *marginalis-license*
+
+MIT. See the LICENSE file in the repository.
+
+vim:tw=78:ts=8:sw=4:sts=4:et:ft=help:norl:

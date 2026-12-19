@@ -1,4 +1,4 @@
--- marginalia.nvim — Telescope integration test (conditional, async chain).
+-- marginalis.nvim — Telescope integration test (conditional, async chain).
 -- Requires telescope.nvim + plenary.nvim on the runtimepath; if absent,
 -- prints a WARNING and skips (per project policy).
 --
@@ -39,8 +39,8 @@ if not pcall(require, 'telescope.pickers') then
 end
 
 -- ===========================================================================
-local mg = require('marginalia')
-local ns = vim.api.nvim_create_namespace('marginalia_comments')
+local mg = require('marginalis')
+local ns = vim.api.nvim_create_namespace('marginalis_comments')
 
 local function telescope_present()
   for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do

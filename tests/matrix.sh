@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run the test suite against multiple Neovim versions using official portable
 # builds. The system Neovim is never touched: builds are cached under
-# ${XDG_CACHE_HOME:-~/.cache}/marginalia.nvim/nvim-versions.
+# ${XDG_CACHE_HOME:-~/.cache}/marginalis.nvim/nvim-versions.
 #
 # Each version runs with an isolated XDG_DATA_HOME by default, so the matrix
 # tests THIS plugin rather than whatever telescope/diffview happen to be
@@ -28,7 +28,7 @@ case "$(uname -m)" in
   *) echo "matrix: unsupported architecture: $(uname -m)"; exit 1 ;;
 esac
 
-CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/marginalia.nvim/nvim-versions"
+CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/marginalis.nvim/nvim-versions"
 mkdir -p "$CACHE"
 
 fetch() { # version dir

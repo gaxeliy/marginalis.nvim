@@ -1,4 +1,4 @@
--- marginalia.nvim — fuzz test for the store loader (conditional-free).
+-- marginalis.nvim — fuzz test for the store loader (conditional-free).
 -- The JSON store is the plugin's only external input surface: throw a fixed
 -- seed's worth of garbage and malformed-but-plausible shapes at setup() and
 -- demand the impossible-to-violate invariants:
@@ -11,7 +11,7 @@ vim.fn.delete(DATA, 'rf')
 vim.fn.mkdir(DATA, 'p')
 vim.opt.runtimepath:prepend(vim.fn.getcwd())
 
-local mg = require('marginalia')
+local mg = require('marginalis')
 math.randomseed(42)
 
 local ALPHABET = {

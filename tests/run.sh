@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run all marginalia.nvim test suites headlessly.
+# Run all marginalis.nvim test suites headlessly.
 #
 #   core       — always runs (plugin only)
 #   telescope  — runs when telescope.nvim+plenary are installed, else WARNING + skip

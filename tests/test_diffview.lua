@@ -1,4 +1,4 @@
--- marginalia.nvim — diffview.nvim integration test (conditional).
+-- marginalis.nvim — diffview.nvim integration test (conditional).
 -- Requires diffview.nvim loadable on the runtimepath; if absent (or its
 -- deps are missing), prints a WARNING and skips (per project policy).
 -- When present, runs a REAL diff view scenario and asserts hard.
@@ -44,8 +44,8 @@ if vim.fn.executable('git') == 0 then
 end
 
 -- ===========================================================================
-local mg = require('marginalia')
-local ns = vim.api.nvim_create_namespace('marginalia_comments')
+local mg = require('marginalis')
+local ns = vim.api.nvim_create_namespace('marginalis_comments')
 vim.ui.input = function(opts, cb) cb('diffview note') end
 
 local repo = DATA .. '/repo'
@@ -92,7 +92,7 @@ mg.add_comment()
 local marks = vim.api.nvim_buf_get_extmarks(file_buf, ns, 0, -1, { details = true })
 assert(#marks == 1, 'one comment in diffview buffer, got ' .. #marks)
 assert(marks[1][2] == 1, 'anchored to L2 (row 1), got row ' .. marks[1][2])
-assert(marks[1][4].sign_hl_group == 'MarginaliaSign', 'sign rendered in diffview buffer')
+assert(marks[1][4].sign_hl_group == 'MarginalisSign', 'sign rendered in diffview buffer')
 
 -- 2. collection reports the real file path
 local collected

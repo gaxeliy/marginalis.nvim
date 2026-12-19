@@ -1,6 +1,6 @@
--- :checkhealth marginalia — verifies the environment the plugin runs in.
+-- :checkhealth marginalis — verifies the environment the plugin runs in.
 -- The module path follows the :checkhealth convention:
--- lua/marginalia/health.lua, entry point M.check().
+-- lua/marginalis/health.lua, entry point M.check().
 local M = {}
 
 local function clipboard_provider()
@@ -37,9 +37,9 @@ local function check_persistence(cfg)
   vim.health.ok('store: ' .. path)
 end
 
---- Entry point called by `:checkhealth marginalia`.
+--- Entry point called by `:checkhealth marginalis`.
 function M.check()
-  vim.health.start('marginalia')
+  vim.health.start('marginalis')
 
   if vim.fn.has('nvim-0.10') == 1 then
     vim.health.ok('Neovim >= 0.10')
@@ -49,15 +49,15 @@ function M.check()
     })
   end
 
-  local ok, mg = pcall(require, 'marginalia')
+  local ok, mg = pcall(require, 'marginalis')
   if not ok then
-    vim.health.error('the marginalia module failed to load: ' .. tostring(mg))
+    vim.health.error('the marginalis module failed to load: ' .. tostring(mg))
     return
   end
   local cfg = mg._config()
   if cfg == nil then
     vim.health.warn('setup() has not been called', {
-      "Add require('marginalia').setup {} to your config",
+      "Add require('marginalis').setup {} to your config",
     })
   else
     vim.health.ok('setup() called (project_root: ' .. cfg.project_root .. ')')
@@ -83,6 +83,21 @@ function M.check()
     vim.health.ok('which-key.nvim found: [R]eview group label')
   else
     vim.health.info('which-key.nvim not found (optional)')
+  end
+
+  local in_herdr = vim.env.HC_TERMINAL_ID ~= nil and vim.env.HC_TERMINAL_ID ~= ''
+  if in_herdr then
+    if vim.fn.executable('hc') == 1 then
+      vim.health.ok('Herdr terminal ' .. vim.env.HC_TERMINAL_ID .. ': hc found (send to OpenCode)')
+    else
+      vim.health.warn('Herdr terminal detected but `hc` is not in PATH', {
+        'Send to OpenCode uses the hc CLI',
+      })
+    end
+  elseif vim.fn.executable('hc') == 1 then
+    vim.health.info('hc found, but Neovim is not inside a Herdr terminal (send to OpenCode unavailable)')
+  else
+    vim.health.info('Herdr not detected (send to OpenCode requires Herdr and hc)')
   end
 end
 

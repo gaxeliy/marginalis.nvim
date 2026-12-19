@@ -1,4 +1,4 @@
--- marginalia.nvim core test suite — fully synchronous, headless.
+-- marginalis.nvim core test suite — fully synchronous, headless.
 -- No time dependency for state assertions: debounced writes are bypassed via
 -- M.flush_store(); the ONE async behavior (the debounce landing on disk) is
 -- asserted through a vim.wait predicate whose pass condition is the file
@@ -30,7 +30,7 @@ local function fake_clipboard()
   local function copy(lines) store = lines end
   local function paste() return { store, 'v' } end
   return {
-    name = 'marginalia-test-clipboard',
+    name = 'marginalis-test-clipboard',
     copy = { ['+'] = copy, ['*'] = copy },
     paste = { ['+'] = paste, ['*'] = paste },
     cache_enabled = false,
@@ -54,10 +54,10 @@ vim.fn.mkdir(DATA, 'p')
 -- plays the role of "nvim opened in the fixture directory".
 vim.fn.chdir(DATA)
 
-local mg = require('marginalia')
-local ns = vim.api.nvim_create_namespace('marginalia_comments')
+local mg = require('marginalis')
+local ns = vim.api.nvim_create_namespace('marginalis_comments')
 -- Hoisted: range namespace + helpers usable by both Phase 4 and Phase 13.
-local range_ns = vim.api.nvim_create_namespace 'marginalia_range'
+local range_ns = vim.api.nvim_create_namespace 'marginalis_range'
 local function range_extmarks(buf)
   return vim.api.nvim_buf_get_extmarks(buf, range_ns, 0, -1, {})
 end
@@ -107,7 +107,7 @@ end
 
 local function find_review_buf()
   for _, b in ipairs(vim.api.nvim_list_bufs()) do
-    if vim.api.nvim_buf_get_name(b) == 'marginalia://review' then return b end
+    if vim.api.nvim_buf_get_name(b) == 'marginalis://review' then return b end
   end
   return nil
 end
@@ -141,9 +141,9 @@ assert(read_raw(DATA .. '/empty_store.json.bak') == raw_empty,
 -- persist=false so no cross-session state is involved at all)
 -- ===========================================================================
 mg.setup { persist = false, keymaps = false, json_path = DATA .. '/p1.json' }
-assert(vim.api.nvim_get_namespaces()['marginalia_comments'] ~= nil, 'namespace name')
-assert(vim.fn.hlexists('MarginaliaBanner') > 0, 'MarginaliaBanner hl')
-assert(vim.fn.hlexists('MarginaliaSign') > 0, 'MarginaliaSign hl')
+assert(vim.api.nvim_get_namespaces()['marginalis_comments'] ~= nil, 'namespace name')
+assert(vim.fn.hlexists('MarginalisBanner') > 0, 'MarginalisBanner hl')
+assert(vim.fn.hlexists('MarginalisSign') > 0, 'MarginalisSign hl')
 assert(#mg.get_all_comments() == 0, 'fresh store must be empty')
 
 local path = DATA .. '/demo.lua'
@@ -236,14 +236,14 @@ local m = marks[1]
 assert(m[2] == 1, 'anchored to row 1 (line 2), got row ' .. m[2])
 assert(m[4].virt_lines and #m[4].virt_lines == 1, 'virt_lines rows: ' .. #(m[4].virt_lines or {}))
 assert(m[4].virt_lines[1][1][1]:find('⚑', 1, true), 'sign glyph in virt line')
-assert(m[4].virt_lines[1][1][2] == 'MarginaliaSign', 'sign hl on the glyph chunk')
+assert(m[4].virt_lines[1][1][2] == 'MarginalisSign', 'sign hl on the glyph chunk')
 assert(m[4].virt_lines[1][2][1]:find('[L2]', 1, true), 'header contains [L2]: '
   .. tostring(m[4].virt_lines[1][2][1]))
-assert(m[4].virt_lines[1][2][2] == 'MarginaliaBanner', 'banner hl in virt line')
+assert(m[4].virt_lines[1][2][2] == 'MarginalisBanner', 'banner hl in virt line')
 assert(m[4].virt_lines_above == false,
   'comment text renders BELOW its line (virt_lines_above == false)')
 assert(m[4].sign_text ~= nil and m[4].sign_text ~= '', 'sign_text present')
-assert(m[4].sign_hl_group == 'MarginaliaSign', 'sign_hl_group')
+assert(m[4].sign_hl_group == 'MarginalisSign', 'sign_hl_group')
 
 -- 2b. multiline comment on L4: one virt row per text line
 vim.ui.input = function(opts, cb) cb('multi\nline note') end
@@ -321,7 +321,7 @@ assert(drained, 'the debounced write lands on disk without flush_store')
 
 -- ===========================================================================
 -- PHASE 3: store schema, atomicity, foreign shapes, EOF clamp, write errors.
--- NOTE: the production default json_path (stdpath('data')/marginalia.json)
+-- NOTE: the production default json_path (stdpath('data')/marginalis.json)
 -- is deliberately never touched — every store lives under DATA.
 -- ===========================================================================
 mg.setup { persist = true, json_path = STORE, context_lines = 0 }
@@ -521,7 +521,7 @@ for _, c in ipairs(mg.get_all_comments()) do
   if c.end_line > c.line then range_uids[c.uid] = true end
 end
 for _, mm in ipairs(marks) do
-  assert(mm[4].sign_hl_group == 'MarginaliaSign', 'sign restored on show')
+  assert(mm[4].sign_hl_group == 'MarginalisSign', 'sign restored on show')
   if not range_uids[mm[1]] then
     assert(#(mm[4].virt_lines or {}) > 0, 'virt_lines restored on show')
   end
@@ -753,7 +753,7 @@ vim.fn.setqflist({}, 'r')
 reset_warnings()
 mg.pick_comments()
 assert(reset_warnings() == 1, 'missing telescope must warn')
-assert(vim.fn.getqflist({ title = 0 }).title == 'Marginalia: review comments',
+assert(vim.fn.getqflist({ title = 0 }).title == 'Marginalis: review comments',
   'quickfix title set, got: ' .. tostring(vim.fn.getqflist({ title = 0 }).title))
 local qf_items = vim.fn.getqflist()
 assert(#qf_items > 0, 'quickfix holds the comments')
@@ -786,7 +786,7 @@ vim.fn.setqflist({}, 'r')
 reset_warnings()
 mg.pick_comments()
 assert(reset_warnings() == 1, 'broken telescope must warn')
-assert(vim.fn.getqflist({ title = 0 }).title == 'Marginalia: review comments',
+assert(vim.fn.getqflist({ title = 0 }).title == 'Marginalis: review comments',
   'broken telescope falls back to the titled quickfix')
 vim.cmd('cclose')
 for _, mod in ipairs(telescope_modules) do
@@ -888,12 +888,12 @@ assert(read_store(STORE).files[path2] == nil, 'store-only deletion persisted')
 local ok_cs = pcall(vim.cmd, 'colorscheme default')
 if not ok_cs then ok_cs = pcall(vim.cmd, 'colorscheme blue') end
 if ok_cs then
-  local hl = vim.api.nvim_get_hl(0, { name = 'MarginaliaBanner' })
+  local hl = vim.api.nvim_get_hl(0, { name = 'MarginalisBanner' })
   assert(type(hl) == 'table' and hl.bg ~= nil,
-    'MarginaliaBanner survives a colorscheme switch (ColorScheme autocmd)')
-  local hl2 = vim.api.nvim_get_hl(0, { name = 'MarginaliaSign' })
+    'MarginalisBanner survives a colorscheme switch (ColorScheme autocmd)')
+  local hl2 = vim.api.nvim_get_hl(0, { name = 'MarginalisSign' })
   assert(type(hl2) == 'table' and hl2.fg ~= nil,
-    'MarginaliaSign survives a colorscheme switch')
+    'MarginalisSign survives a colorscheme switch')
 else
   print('WARNING: no builtin colorscheme available — colorscheme test skipped')
 end
@@ -1184,7 +1184,7 @@ mg.close_review()
 write_file(DATA .. '/demo13.lua',
   'local p = 1\nlocal q = 2\nlocal r = 3\nlocal s = 4\nlocal t = 5\nlocal u = 6\n')
 mg.setup { persist = true, json_path = DATA .. '/p13.json', range_marker = 'tint' }
-assert(vim.fn.hlexists('MarginaliaRange') > 0, '13a: MarginaliaRange highlight defined')
+assert(vim.fn.hlexists('MarginalisRange') > 0, '13a: MarginalisRange highlight defined')
 vim.cmd('edit ' .. vim.fn.fnameescape(DATA .. '/demo13.lua'))
 local b13 = vim.api.nvim_get_current_buf()
 vim.ui.input = function(opts, cb) cb('first line note') end
@@ -1210,7 +1210,7 @@ assert(#raw13 == 2, '13b: tint default -> tint + range text, got ' .. #raw13)
 local tint13, txt13 = nil, nil
 for _, m in ipairs(raw13) do
   local d = range_details(b13, m[1])
-  if d.hl_group == 'MarginaliaRange' then tint13 = { row = m[2], d = d }
+  if d.hl_group == 'MarginalisRange' then tint13 = { row = m[2], d = d }
   elseif d.virt_lines then txt13 = { row = m[2], d = d } end
 end
 assert(tint13 ~= nil and tint13.row == 2, '13b: tint starts at row 2 (line 3), got '
@@ -1218,7 +1218,7 @@ assert(tint13 ~= nil and tint13.row == 2, '13b: tint starts at row 2 (line 3), g
 assert(tint13.d.end_row == 5,
   ('13b: tint spans rows 2..4 INCLUSIVE (L3-L5), got end_row %d (exclusive)')
     :format(tint13.d.end_row or -1))
-assert(tint13.d.hl_group == 'MarginaliaRange', '13b: tint uses MarginaliaRange')
+assert(tint13.d.hl_group == 'MarginalisRange', '13b: tint uses MarginalisRange')
 assert(tint13.d.hl_eol == true, '13b: tint fills to end of line (hl_eol)')
 -- hl_mode='combine' (tint sits UNDER the syntax highlighting) is not
 -- exposed back through the API — verifying that stays on the manual pass.
@@ -1260,7 +1260,7 @@ assert(#raw13b2 == 2, '13b2: line-1 range -> tint + range text, got ' .. #raw13b
 local t13b2, x13b2 = nil, nil
 for _, m in ipairs(raw13b2) do
   local d = range_details(b13b2, m[1])
-  if d.hl_group == 'MarginaliaRange' then t13b2 = { row = m[2], d = d }
+  if d.hl_group == 'MarginalisRange' then t13b2 = { row = m[2], d = d }
   elseif d.virt_lines then x13b2 = { row = m[2], d = d } end
 end
 assert(t13b2 ~= nil and t13b2.row == 0 and t13b2.d.end_row == 3,
@@ -1299,7 +1299,7 @@ for _, m in ipairs(raw13) do
     -- nvim pads single-cell signs to two cells ("│ "), so compare the glyph
     assert((d.sign_text or ''):find('│', 1, true),
       '13c: continuation sign glyph is the box-draw bar')
-    assert(d.sign_hl_group == 'MarginaliaSign', '13c: continuation sign highlight')
+    assert(d.sign_hl_group == 'MarginalisSign', '13c: continuation sign highlight')
     assert(d.priority == 1,
       '13c: continuation signs yield to gitsigns/LSP (priority 1)')
     assert(d.hl_group == nil or d.hl_group == '', '13c: signs mode adds no tint')
@@ -1317,7 +1317,7 @@ assert(#raw13 == 4, '13d: both -> tint + two signs + range text, got ' .. #raw13
 local tint13, sig13, txt13d = nil, 0, nil
 for _, m in ipairs(raw13) do
   local d = range_details(b13, m[1])
-  if d.hl_group == 'MarginaliaRange' then
+  if d.hl_group == 'MarginalisRange' then
     tint13 = { row = m[2], d = d }
   elseif (d.sign_text or ''):find('│', 1, true) then
     sig13 = sig13 + 1
@@ -1364,7 +1364,7 @@ raw13 = range_extmarks(bh)
 assert(#raw13 == 2, '13g: invalid option falls back to tint + range text, got ' .. #raw13)
 local fallback_tint = false
 for _, m in ipairs(raw13) do
-  if range_details(bh, m[1]).hl_group == 'MarginaliaRange' then
+  if range_details(bh, m[1]).hl_group == 'MarginalisRange' then
     fallback_tint = true
   end
 end
@@ -1382,7 +1382,7 @@ write_file(DATA .. '/demo13g.lua',
 mg.setup { persist = true, json_path = DATA .. '/p13.json', range_marker = 'both' }
 vim.cmd('edit ' .. vim.fn.fnameescape(DATA .. '/demo13g.lua'))
 local bg_ = vim.api.nvim_get_current_buf()
-local foreign_ns = vim.api.nvim_create_namespace 'marginalia_test_foreign'
+local foreign_ns = vim.api.nvim_create_namespace 'marginalis_test_foreign'
 vim.api.nvim_buf_set_extmark(bg_, foreign_ns, 2, 0, { sign_text = 'F', priority = 100 })
 vim.api.nvim_buf_set_extmark(bg_, foreign_ns, 3, 0, { sign_text = 'F', priority = 100 })
 vim.ui.input = function(opts, cb) cb('coexist note') end
@@ -1496,11 +1496,11 @@ vim.fn.delete(PROJ, 'rf')
 vim.fn.delete(FOREIGN14)
 
 -- ===========================================================================
--- PHASE 15: :checkhealth marginalia — the health module loads, reports the
+-- PHASE 15: :checkhealth marginalis — the health module loads, reports the
 -- environment and never throws. vim.health is stubbed: the suite pins the
 -- MESSAGES, not Neovim's rendering.
 -- ===========================================================================
-local health_mod = require('marginalia.health')
+local health_mod = require('marginalis.health')
 local saved_health = vim.health
 local health_log = {}
 local function record(kind)
@@ -1514,8 +1514,8 @@ local ok15, err15 = pcall(health_mod.check)
 vim.health = saved_health
 assert(ok15, '15: health.check() must not throw: ' .. tostring(err15))
 assert(health_log[1] and health_log[1][1] == 'start'
-    and health_log[1][2] == 'marginalia',
-  '15: the check starts the marginalia report')
+    and health_log[1][2] == 'marginalis',
+  '15: the check starts the marginalis report')
 local function health_has(kind, needle)
   for _, e in ipairs(health_log) do
     if e[1] == kind and e[2]:find(needle, 1, true) then return true end
@@ -1530,6 +1530,760 @@ assert(errors15 == 0, '15: healthy environment must report no errors')
 assert(health_has('ok', 'Neovim >= 0.10'), '15: version check reports ok on this Nvim')
 assert(health_has('ok', 'setup() called'), '15: setup() state is reported')
 assert(health_has('ok', 'store:'), '15: persistence store path is reported')
+
+-- ===========================================================================
+-- PHASE 16: anchored notes survive code shifts — context around the anchor
+-- (3 lines before + 3 after) is stored; restore searches the WHOLE buffer,
+-- scores context matches, and breaks ties by proximity to the stored line.
+-- ===========================================================================
+local function test_anchor_context()
+local anchor_dir = DATA .. '/p16'
+vim.fn.delete(anchor_dir, 'rf')
+vim.fn.chdir(DATA)
+vim.fn.mkdir(anchor_dir, 'p')
+local anchor_store_path = DATA .. '/p16.json'
+for _, suffix in ipairs({ '', '.bak', '.tmp', '.unreadable' }) do
+  vim.fn.delete(anchor_store_path .. suffix)
+end
+local anchor_file = anchor_dir .. '/shift.lua'
+write_file(anchor_file, table.concat({
+  'local function f()',
+  '  return 1',
+  'end',
+  'local function g()',
+  '  return 1',
+  'end',
+  'local tail = 7',
+  'local endtail = 8',
+}, '\n') .. '\n')
+mg.setup { persist = true, json_path = anchor_store_path, project_root = anchor_dir }
+vim.cmd('edit ' .. vim.fn.fnameescape(anchor_file))
+local anchor_buf = vim.api.nvim_get_current_buf()
+vim.ui.input = function(_, cb) cb('context note') end
+vim.api.nvim_win_set_cursor(0, { 5, 0 })
+mg.add_comment()
+mg.flush_store()
+local anchor_store_data = read_store(anchor_store_path)
+local anchor_entry = anchor_store_data and anchor_store_data.files[anchor_file] and anchor_store_data.files[anchor_file][1]
+assert(anchor_entry, '16: store entry created')
+assert(anchor_entry.anchor == '  return 1', '16: anchor stored, got ' .. tostring(anchor_entry.anchor))
+assert(anchor_entry.before and table.concat(anchor_entry.before, '|') == 'return 1|end|local function g()',
+  '16: before-context stored, got ' .. vim.inspect(anchor_entry.before))
+assert(anchor_entry.after and table.concat(anchor_entry.after, '|') == 'end|local tail = 7|local endtail = 8',
+  '16: after-context stored, got ' .. vim.inspect(anchor_entry.after))
+
+-- Agent prepends 40 lines: shift beyond the old +/-25 window and two anchors
+-- with the same text ("return 1"); context must pick the second one (L45),
+-- while a proximity-only tiebreak would pick the first (L42).
+local anchor_original_lines = vim.fn.readfile(anchor_file)
+local anchor_moved_lines = {}
+for i = 1, 40 do anchor_moved_lines[#anchor_moved_lines + 1] = ('local filler_%d = %d'):format(i, i) end
+for _, l in ipairs(anchor_original_lines) do anchor_moved_lines[#anchor_moved_lines + 1] = l end
+write_file(anchor_file, table.concat(anchor_moved_lines, '\n') .. '\n')
+vim.cmd('bdelete! ' .. anchor_buf)
+vim.cmd('edit ' .. vim.fn.fnameescape(anchor_file))
+local anchor_buf_shifted = vim.api.nvim_get_current_buf()
+local anchor_marks = vim.api.nvim_buf_get_extmarks(anchor_buf_shifted, ns, 0, -1, {})
+assert(#anchor_marks == 1, '16: restored note after shift, got ' .. #anchor_marks)
+assert(anchor_marks[1][2] + 1 == 45,
+  '16: duplicate anchor resolved by context at L45, got L' .. tostring(anchor_marks[1][2] + 1))
+mg.flush_store()
+local anchor_store_shifted = read_store(anchor_store_path)
+local anchor_entry_shifted = anchor_store_shifted and anchor_store_shifted.files[anchor_file] and anchor_store_shifted.files[anchor_file][1]
+assert(anchor_entry_shifted and anchor_entry_shifted.line == 45,
+  '16: store line synced to L45, got ' .. tostring(anchor_entry_shifted and anchor_entry_shifted.line))
+assert(anchor_entry_shifted.anchor == '  return 1', '16: anchor preserved after context match')
+
+-- Cold restore from disk: setup reloads the stored context, the file is
+-- shifted by 10 more lines. Context loaded from JSON must pick the second
+-- duplicate (L55); a proximity-only match would pick the first (L52).
+vim.cmd('bdelete! ' .. anchor_buf_shifted)
+local anchor_cold_lines = {}
+for i = 1, 10 do anchor_cold_lines[#anchor_cold_lines + 1] = ('local extra_%d = %d'):format(i, i) end
+for _, l in ipairs(vim.fn.readfile(anchor_file)) do anchor_cold_lines[#anchor_cold_lines + 1] = l end
+write_file(anchor_file, table.concat(anchor_cold_lines, '\n') .. '\n')
+mg.setup { persist = true, json_path = anchor_store_path, project_root = anchor_dir }
+vim.cmd('edit ' .. vim.fn.fnameescape(anchor_file))
+local anchor_buf_cold = vim.api.nvim_get_current_buf()
+local anchor_marks_cold = vim.api.nvim_buf_get_extmarks(anchor_buf_cold, ns, 0, -1, {})
+assert(#anchor_marks_cold == 1, '16: cold restore kept the note, got ' .. #anchor_marks_cold)
+assert(anchor_marks_cold[1][2] + 1 == 55,
+  '16: context loaded from JSON picks L55, got L' .. tostring(anchor_marks_cold[1][2] + 1))
+
+-- Blank-line notes: '' is a real anchor, not "no anchor". The note moves
+-- with its context when lines are prepended above.
+local blank_file = anchor_dir .. '/blank.lua'
+write_file(blank_file, 'local function a()\nend\n\nlocal function b()\nend\n')
+vim.cmd('edit ' .. vim.fn.fnameescape(blank_file))
+local blank_buf = vim.api.nvim_get_current_buf()
+vim.ui.input = function(_, cb) cb('blank note') end
+vim.api.nvim_win_set_cursor(0, { 3, 0 })
+mg.add_comment()
+mg.flush_store()
+local blank_store = read_store(anchor_store_path)
+local blank_entry = blank_store and blank_store.files[blank_file] and blank_store.files[blank_file][1]
+assert(blank_entry and blank_entry.anchor == '',
+  '16: blank-line note stores the empty anchor string, got ' .. vim.inspect(blank_entry and blank_entry.anchor))
+assert(blank_entry.before and table.concat(blank_entry.before, '|') == 'local function a()|end',
+  '16: blank-line note stores before context, got ' .. vim.inspect(blank_entry.before))
+local blank_shifted = {}
+for i = 1, 30 do blank_shifted[#blank_shifted + 1] = ('local bfill_%d = %d'):format(i, i) end
+for _, l in ipairs(vim.fn.readfile(blank_file)) do blank_shifted[#blank_shifted + 1] = l end
+write_file(blank_file, table.concat(blank_shifted, '\n') .. '\n')
+vim.cmd('bdelete! ' .. blank_buf)
+vim.cmd('edit ' .. vim.fn.fnameescape(blank_file))
+local blank_buf_shifted = vim.api.nvim_get_current_buf()
+local blank_marks = vim.api.nvim_buf_get_extmarks(blank_buf_shifted, ns, 0, -1, {})
+assert(#blank_marks == 1, '16: blank-line note restored after shift, got ' .. #blank_marks)
+assert(blank_marks[1][2] + 1 == 33,
+  '16: blank-line anchor moved with context to L33, got L' .. tostring(blank_marks[1][2] + 1))
+
+-- Multi-line range moved downward: the range end shifts by the same delta
+-- instead of collapsing to a single line.
+local range_file = anchor_dir .. '/range.lua'
+write_file(range_file, 'local r1 = 1\nlocal r2 = 2\nlocal r3 = 3\nlocal r4 = 4\nlocal r5 = 5\n')
+vim.cmd('edit ' .. vim.fn.fnameescape(range_file))
+local range_buf = vim.api.nvim_get_current_buf()
+vim.ui.input = function(_, cb) cb('range note') end
+vim.cmd('normal! 2GV2j')
+mg.add_comment()
+mg.flush_store()
+local range_shifted = {}
+for i = 1, 40 do range_shifted[#range_shifted + 1] = ('local rfill_%d = %d'):format(i, i) end
+for _, l in ipairs(vim.fn.readfile(range_file)) do range_shifted[#range_shifted + 1] = l end
+write_file(range_file, table.concat(range_shifted, '\n') .. '\n')
+vim.cmd('bdelete! ' .. range_buf)
+vim.cmd('edit ' .. vim.fn.fnameescape(range_file))
+local range_buf_shifted = vim.api.nvim_get_current_buf()
+local range_marks = vim.api.nvim_buf_get_extmarks(range_buf_shifted, ns, 0, -1, {})
+assert(#range_marks == 1 and range_marks[1][2] + 1 == 42,
+  '16: range anchor moved to L42, got ' .. vim.inspect(range_marks))
+mg.flush_store()
+local range_store = read_store(anchor_store_path)
+local range_entry = range_store and range_store.files[range_file] and range_store.files[range_file][1]
+assert(range_entry and range_entry.line == 42 and range_entry.end_line == 44,
+  '16: range moved to L42-L44, got ' .. vim.inspect(range_entry and
+    { range_entry.line, range_entry.end_line }))
+
+-- Close phase-16 buffers so stale extmarks cannot collide with legacy uids.
+vim.cmd('bdelete! ' .. anchor_buf_cold)
+vim.cmd('bdelete! ' .. blank_buf_shifted)
+vim.cmd('bdelete! ' .. range_buf_shifted)
+
+-- Legacy entries without context (old store) still search the whole file:
+-- the unique anchor 40 lines down is found (the old +/-25 search missed it).
+local legacy_file = anchor_dir .. '/legacy.lua'
+local tie_file = anchor_dir .. '/tie.lua'
+local lost_file = anchor_dir .. '/lost.lua'
+write_file(tie_file, table.concat({
+  'local same = 1',
+  'local a = 1',
+  'local b = 2',
+  'local c = 3',
+  'local same = 1',
+}, '\n') .. '\n')
+write_file(lost_file, 'local alpha = 1\nlocal BETA = 2\nlocal gamma = 3\n')
+local legacy_store_path = DATA .. '/p16_legacy.json'
+for _, suffix in ipairs({ '', '.bak', '.tmp', '.unreadable' }) do
+  vim.fn.delete(legacy_store_path .. suffix)
+end
+local legacy_store_json = vim.json.encode {
+  version = 1,
+  files = {
+    [legacy_file] = { { line = 2, end_line = 2, text = 'legacy note', anchor = 'local uniq = 99', uid = 1 } },
+    [tie_file] = { { line = 4, end_line = 4, text = 'tie note', anchor = 'local same = 1', uid = 2 } },
+    [lost_file] = { {
+      line = 2, end_line = 2, text = 'lost note', anchor = 'local beta = 2', uid = 3,
+      before = { 'local alpha = 1' }, after = { 'local gamma = 3' },
+    } },
+  },
+}
+write_file(legacy_store_path, legacy_store_json)
+local shifted_l = {}
+for i = 1, 40 do shifted_l[#shifted_l + 1] = ('local pre_%d = %d'):format(i, i) end
+write_file(legacy_file, table.concat(shifted_l, '\n') .. '\nlocal head = 1\nlocal uniq = 99\nlocal tail = 2\n')
+mg.setup { persist = true, json_path = legacy_store_path, project_root = anchor_dir }
+vim.cmd('edit ' .. vim.fn.fnameescape(legacy_file))
+local legacy_buf = vim.api.nvim_get_current_buf()
+local legacy_marks = vim.api.nvim_buf_get_extmarks(legacy_buf, ns, 0, -1, {})
+assert(#legacy_marks == 1, '16: legacy note restored after shift, got ' .. #legacy_marks)
+assert(legacy_marks[1][2] + 1 == 42,
+  '16: legacy anchor found beyond +/-25 at L42, got L' .. tostring(legacy_marks[1][2] + 1))
+
+-- Equal context scores: the tie-break picks the candidate nearest the
+-- stored line (wanted L4; duplicate anchors at L1 and L5 -> L5).
+vim.cmd('edit ' .. vim.fn.fnameescape(tie_file))
+local tie_buf = vim.api.nvim_get_current_buf()
+local tie_marks = vim.api.nvim_buf_get_extmarks(tie_buf, ns, 0, -1, {})
+assert(#tie_marks == 1 and tie_marks[1][2] + 1 == 5,
+  '16: tie-break picks nearest duplicate at L5, got ' .. vim.inspect(tie_marks))
+
+-- Failed restore: the original anchor/context must survive a later
+-- get_all_comments() sync (it must not bake in the fallback line).
+vim.cmd('edit ' .. vim.fn.fnameescape(lost_file))
+local lost_buf = vim.api.nvim_get_current_buf()
+local lost_marks = vim.api.nvim_buf_get_extmarks(lost_buf, ns, 0, -1, {})
+assert(#lost_marks == 1 and lost_marks[1][2] + 1 == 2,
+  '16: unmatched anchor falls back to stored line 2')
+mg.get_all_comments()
+mg.flush_store()
+local lost_store = read_store(legacy_store_path)
+local lost_entry = lost_store and lost_store.files[lost_file] and lost_store.files[lost_file][1]
+assert(lost_entry and lost_entry.anchor == 'local beta = 2',
+  '16: unmatched anchor preserved across get_all_comments, got ' .. vim.inspect(lost_entry and lost_entry.anchor))
+assert(lost_entry.before and table.concat(lost_entry.before, '|') == 'local alpha = 1',
+  '16: original context preserved after fallback sync')
+end
+test_anchor_context()
+
+-- ===========================================================================
+-- PHASE 17: send notes to OpenCode via Herdr (hc CLI)
+-- ===========================================================================
+local function test_send_to_opencode()
+local send_dir = DATA .. '/p17'
+vim.fn.delete(send_dir, 'rf')
+vim.fn.chdir(DATA)
+vim.fn.mkdir(send_dir, 'p')
+local send_file = send_dir .. '/demo.lua'
+write_file(send_file, 'local a = 1\nlocal b = 2\nlocal c = 3\nlocal d = 4\n')
+local send_store_path = DATA .. '/p17.json'
+for _, suffix in ipairs({ '', '.bak', '.tmp', '.unreadable' }) do
+  vim.fn.delete(send_store_path .. suffix)
+end
+mg.setup { persist = true, json_path = send_store_path, project_root = send_dir,
+  include_code = false, context_lines = 0 }
+vim.cmd('edit ' .. vim.fn.fnameescape(send_file))
+local send_buf = vim.api.nvim_get_current_buf()
+
+-- Re-create both fixture notes (line 2 and line 4). Sending removes the sent
+-- notes, so every subtest starts from a full fixture.
+local function seed_notes()
+  vim.api.nvim_set_current_buf(send_buf)
+  for _, c in ipairs(mg.get_all_comments()) do
+    mg.delete_comment(c)
+  end
+  vim.ui.input = function(_, cb) cb('first note') end
+  vim.api.nvim_win_set_cursor(0, { 2, 0 })
+  mg.add_comment()
+  vim.ui.input = function(_, cb) cb('second note') end
+  vim.api.nvim_win_set_cursor(0, { 4, 0 })
+  mg.add_comment()
+  vim.api.nvim_win_set_cursor(0, { 2, 0 })
+  mg.flush_store()
+end
+seed_notes()
+local send_relpath = vim.fn.fnamemodify(send_file, ':~:.')
+local current_note_export = send_relpath .. ':2 first note'
+local all_notes_export = send_relpath .. ':2 first note\n' .. send_relpath .. ':4 second note'
+assert(vim.fn.maparg('<leader>Rs', 'n') ~= '', '17: send keymap registered')
+assert(vim.fn.maparg('<leader>RS', 'n') ~= '', '17: send-all keymap registered')
+
+local saved_terminal_env = vim.env.HC_TERMINAL_ID
+local saved_system = vim.system
+local saved_select = vim.ui.select
+local saved_schedule = vim.schedule
+local hc_calls, send_calls = {}, {}
+
+local function stub_hc(own, terminals, details)
+  hc_calls, send_calls = {}, {}
+  vim.system = function(cmd, _opts, on_exit)
+    hc_calls[#hc_calls + 1] = cmd
+    local sub = cmd[2]
+    local res
+    if sub == 'get' and cmd[3] == 't2f' then
+      res = { code = 0, stdout = vim.json.encode(own), stderr = '' }
+    elseif sub == 'ls' then
+      res = { code = 0, stdout = vim.json.encode { terminals = terminals }, stderr = '' }
+    elseif sub == 'get' then
+      local d = details[cmd[3]]
+      if d then
+        res = { code = 0, stdout = vim.json.encode(d), stderr = '' }
+      else
+        res = { code = 1, stdout = '', stderr = 'unknown terminal' }
+      end
+    elseif sub == 'send' then
+      send_calls[#send_calls + 1] = { address = cmd[3], text = cmd[4] }
+      res = { code = 0, stdout = '', stderr = '' }
+    else
+      res = { code = 1, stdout = '', stderr = 'unexpected hc ' .. tostring(sub) }
+    end
+    if on_exit then on_exit(res) end
+    return { wait = function() return res end }
+  end
+  vim.schedule = function(fn) fn() end
+end
+
+local function fake_terminal(address, agent, where, extra)
+  local t = { address = address, agent = agent, state = 'live', where = where or address, cwd = send_dir }
+  for k, v in pairs(extra or {}) do t[k] = v end
+  return t
+end
+
+local function fake_detail(address, space, tab, extra)
+  local d = {
+    address = address,
+    state = 'live',
+    -- Real `hc get --json` emits "parent": null for root terminals, which
+    -- vim.json.decode turns into vim.NIL (truthy userdata), not nil.
+    parent = vim.NIL,
+    labels = { ['herdr.space'] = space, ['herdr.tab'] = tab },
+    foreground = { cwd = send_dir, name = 'opencode' },
+    status = { app = 'opencode', state = 'idle' },
+  }
+  for k, v in pairs(extra or {}) do d[k] = v end
+  return d
+end
+
+local function forbid_chooser()
+  vim.ui.select = function()
+    error('unexpected chooser in an unambiguous send test')
+  end
+end
+
+local own_terminal = {
+  address = 't2f',
+  state = 'live',
+  labels = { ['herdr.space'] = 'spA', ['herdr.tab'] = 'tb1' },
+  foreground = { cwd = send_dir, name = 'nvim' },
+}
+forbid_chooser()
+
+-- 17a. current line has no note: warn before touching Herdr
+seed_notes()
+vim.env.HC_TERMINAL_ID = 't2f'
+stub_hc(own_terminal, {}, {})
+vim.api.nvim_win_set_cursor(0, { 3, 0 })
+reset_warnings()
+mg.send_current_comment()
+assert(#WARNINGS == 1 and WARNINGS[1]:find('no comment on line 3', 1, true),
+  '17a: send current without a note warns, got ' .. vim.inspect(WARNINGS))
+reset_warnings()
+assert(#hc_calls == 0 and #send_calls == 0, '17a: no hc call without a note')
+
+-- 17b. not inside Herdr: warn, no child process
+seed_notes()
+vim.api.nvim_win_set_cursor(0, { 2, 0 })
+vim.env.HC_TERMINAL_ID = nil
+stub_hc(own_terminal, {}, {})
+reset_warnings()
+mg.send_current_comment()
+assert(#WARNINGS == 1 and WARNINGS[1]:find('not inside Herdr', 1, true),
+  '17b: missing HC_TERMINAL_ID warns, got ' .. vim.inspect(WARNINGS))
+reset_warnings()
+assert(#hc_calls == 0 and #send_calls == 0, '17b: no hc call outside Herdr')
+
+-- 17c. single OpenCode in the same tab receives the current note export.
+-- Own terminal, shell, Claude, sub-agent and another-space OpenCode are
+-- present in the fixture and must all be skipped.
+seed_notes()
+vim.env.HC_TERMINAL_ID = 't2f'
+local fake_terminals = {
+  fake_terminal('t2f', 'opencode', 'self tab'),
+  fake_terminal('tZ', 'zsh', 'shell tab'),
+  fake_terminal('tB', 'claude', 'claude tab'),
+  fake_terminal('tA', 'opencode', 'demo tab'),
+  fake_terminal('tSub', 'opencode', 'sub tab'),
+  fake_terminal('tOther', 'opencode', 'other tab'),
+}
+local fake_details = {
+  tA = fake_detail('tA', 'spA', 'tb1'),
+  tSub = fake_detail('tSub', 'spA', 'tb1', { parent = 'tA' }),
+  tOther = fake_detail('tOther', 'spB', 'tb1'),
+}
+stub_hc(own_terminal, fake_terminals, fake_details)
+vim.api.nvim_win_set_cursor(0, { 2, 0 })
+reset_warnings()
+mg.send_current_comment()
+assert(#WARNINGS == 0, '17c: same-tab OpenCode sends silently, got ' .. vim.inspect(WARNINGS))
+assert(#send_calls == 1, '17c: one send, got ' .. #send_calls)
+assert(send_calls[1].address == 'tA', '17c: target is tA, got ' .. tostring(send_calls[1].address))
+assert(send_calls[1].text == current_note_export,
+  '17c: current note export sent, got ' .. vim.inspect(send_calls[1].text))
+local saw_ls_label = false
+for _, cmd in ipairs(hc_calls) do
+  if cmd[2] == 'ls' and cmd[3] == '--json' and cmd[4] == '--label'
+    and cmd[5] == 'herdr.space=spA' then
+    saw_ls_label = true
+  end
+end
+assert(saw_ls_label, '17c: hc ls filtered by herdr.space label')
+-- The sent note is removed; the other note stays in buffer and store.
+local marks_after_current = vim.api.nvim_buf_get_extmarks(send_buf, ns, 0, -1, {})
+assert(#marks_after_current == 1 and marks_after_current[1][2] + 1 == 4,
+  '17c: only the unsent note remains in the buffer, got ' .. vim.inspect(marks_after_current))
+mg.flush_store()
+local store_after_current = read_store(send_store_path)
+local entries_after_current = store_after_current and store_after_current.files[send_file] or {}
+assert(#entries_after_current == 1 and entries_after_current[1].line == 4,
+  '17c: only the unsent note remains in the store, got ' .. vim.inspect(entries_after_current))
+
+-- 17d. send-all sends every project note in the export format and removes all
+seed_notes()
+mg.export_to_clipboard()
+local clipboard_text = vim.fn.getreg('+')
+assert(clipboard_text == all_notes_export, '17d: clipboard export matches expected notes')
+stub_hc(own_terminal, fake_terminals, fake_details)
+reset_warnings()
+mg.send_all_comments()
+assert(#WARNINGS == 0, '17d: send-all sends silently, got ' .. vim.inspect(WARNINGS))
+assert(#send_calls == 1 and send_calls[1].address == 'tA', '17d: all notes sent to tA')
+assert(send_calls[1].text == clipboard_text,
+  '17d: all notes export sent, got ' .. vim.inspect(send_calls[1].text))
+assert(#vim.api.nvim_buf_get_extmarks(send_buf, ns, 0, -1, {}) == 0,
+  '17d: all sent notes removed from the buffer')
+mg.flush_store()
+local store_after_all = read_store(send_store_path)
+local entries_after_all = store_after_all and store_after_all.files[send_file] or {}
+assert(#entries_after_all == 0, '17d: all sent notes removed from the store')
+send_calls = {}
+reset_warnings()
+mg.send_all_comments()
+assert(#WARNINGS == 1 and WARNINGS[1]:find('no comments to send', 1, true),
+  '17d: send-all with no notes warns, got ' .. vim.inspect(WARNINGS))
+reset_warnings()
+assert(#send_calls == 0, '17d: send-all with no notes sends nothing')
+
+-- 17e. own terminal appears as OpenCode: never targeted
+seed_notes()
+stub_hc(own_terminal, { fake_terminal('t2f', 'opencode', 'self tab') }, {})
+reset_warnings()
+mg.send_current_comment()
+assert(#WARNINGS == 1 and WARNINGS[1]:find('no OpenCode agent in this tab or space', 1, true),
+  '17e: own terminal skipped, got ' .. vim.inspect(WARNINGS))
+reset_warnings()
+assert(#send_calls == 0, '17e: nothing sent to self')
+
+-- 17f. sub-agents (parent ~= nil) are not auto-targets
+seed_notes()
+stub_hc(own_terminal, { fake_terminal('tSub', 'opencode', 'sub tab') },
+  { tSub = fake_detail('tSub', 'spA', 'tb1', { parent = 'tA' }) })
+reset_warnings()
+mg.send_current_comment()
+assert(#WARNINGS == 1 and WARNINGS[1]:find('no OpenCode agent in this tab or space', 1, true),
+  '17f: sub-agent skipped, got ' .. vim.inspect(WARNINGS))
+reset_warnings()
+assert(#send_calls == 0, '17f: nothing sent to a sub-agent')
+
+-- 17g. Claude in the same tab and OpenCode in another space are ignored
+seed_notes()
+stub_hc(own_terminal, {
+  fake_terminal('tB', 'claude', 'claude tab'),
+  fake_terminal('tOther', 'opencode', 'other tab'),
+}, {
+  tB = fake_detail('tB', 'spA', 'tb1', { foreground = { cwd = send_dir, name = 'claude' } }),
+  tOther = fake_detail('tOther', 'spB', 'tb1'),
+})
+reset_warnings()
+mg.send_current_comment()
+assert(#WARNINGS == 1 and WARNINGS[1]:find('no OpenCode agent in this tab or space', 1, true),
+  '17g: wrong space / non-OpenCode ignored, got ' .. vim.inspect(WARNINGS))
+reset_warnings()
+assert(#send_calls == 0, '17g: nothing sent across spaces or to Claude')
+
+-- 17h. no OpenCode in this tab, one in another tab of the same space: use it
+seed_notes()
+stub_hc(own_terminal, { fake_terminal('tA', 'opencode', 'space tab') },
+  { tA = fake_detail('tA', 'spA', 'tb2') })
+reset_warnings()
+mg.send_current_comment()
+assert(#WARNINGS == 0, '17h: same-space other-tab agent accepted, got ' .. vim.inspect(WARNINGS))
+assert(#send_calls == 1 and send_calls[1].address == 'tA',
+  '17h: other tab of same space targeted')
+assert(send_calls[1].text == current_note_export, '17h: current note export sent')
+
+-- 17h2. both a current-tab and another-tab OpenCode exist: current tab wins
+seed_notes()
+stub_hc(own_terminal, {
+  fake_terminal('tT', 'opencode', 'current tab'),
+  fake_terminal('tO', 'opencode', 'other tab'),
+}, {
+  tT = fake_detail('tT', 'spA', 'tb1'),
+  tO = fake_detail('tO', 'spA', 'tb2'),
+})
+reset_warnings()
+mg.send_current_comment()
+assert(#WARNINGS == 0, '17h2: same-tab preference sends silently, got ' .. vim.inspect(WARNINGS))
+assert(#send_calls == 1 and send_calls[1].address == 'tT',
+  '17h2: current-tab candidate wins over other tab, got ' .. tostring(send_calls[1] and send_calls[1].address))
+
+-- 17i. two OpenCode agents in the same tab: chooser selects; cancel sends none
+seed_notes()
+local chooser_capture = {}
+stub_hc(own_terminal, {
+  fake_terminal('tE', 'opencode', 'tab E'),
+  fake_terminal('tF', 'opencode', 'tab F'),
+}, {
+  tE = fake_detail('tE', 'spA', 'tb1'),
+  tF = fake_detail('tF', 'spA', 'tb1'),
+})
+vim.ui.select = function(items, opts, on_choice)
+  chooser_capture.items = items
+  chooser_capture.opts = opts
+  chooser_capture.formatted = {}
+  for _, item in ipairs(items) do
+    chooser_capture.formatted[#chooser_capture.formatted + 1] = opts.format_item(item)
+  end
+  on_choice(items[2])
+end
+reset_warnings()
+mg.send_current_comment()
+assert(#WARNINGS == 0, '17i: chooser selection sends silently, got ' .. vim.inspect(WARNINGS))
+assert(chooser_capture.items and #chooser_capture.items == 2, '17i: chooser lists both candidates')
+assert(chooser_capture.opts and chooser_capture.opts.prompt == 'Send to OpenCode:',
+  '17i: chooser prompt set')
+assert(chooser_capture.formatted[1]:find('tE', 1, true) and chooser_capture.formatted[2]:find('tF', 1, true),
+  '17i: chooser labels include terminal addresses')
+assert(#send_calls == 1 and send_calls[1].address == 'tF',
+  '17i: selected candidate receives the note, got ' .. tostring(send_calls[1] and send_calls[1].address))
+seed_notes()
+send_calls = {}
+local chooser_cancelled = false
+vim.ui.select = function(_, _, on_choice)
+  chooser_cancelled = true
+  on_choice(nil)
+end
+reset_warnings()
+mg.send_current_comment()
+assert(chooser_cancelled and #send_calls == 0 and #WARNINGS == 0,
+  '17i: cancelling the chooser sends nothing')
+reset_warnings()
+assert(#vim.api.nvim_buf_get_extmarks(send_buf, ns, 0, -1, {}) == 2,
+  '17i: cancelling the chooser keeps both notes in the buffer')
+mg.flush_store()
+local store_after_cancel = read_store(send_store_path)
+local entries_after_cancel = store_after_cancel and store_after_cancel.files[send_file] or {}
+assert(#entries_after_cancel == 2, '17i: cancelling the chooser keeps both notes in the store')
+forbid_chooser()
+
+-- 17j. hc failure surfaces as a warning, sends nothing and keeps the notes
+seed_notes()
+vim.system = function(cmd, _opts, on_exit)
+  hc_calls[#hc_calls + 1] = cmd
+  local res = { code = 1, stdout = '', stderr = 'boom' }
+  if on_exit then on_exit(res) end
+  return { wait = function() return res end }
+end
+vim.schedule = function(fn) fn() end
+send_calls = {}
+hc_calls = {}
+reset_warnings()
+mg.send_current_comment()
+assert(#WARNINGS == 1 and WARNINGS[1]:find('cannot query Herdr', 1, true)
+    and WARNINGS[1]:find('boom', 1, true),
+  '17j: hc failure warns with detail, got ' .. vim.inspect(WARNINGS))
+reset_warnings()
+assert(#send_calls == 0, '17j: nothing sent after hc failure')
+local saw_send_call = false
+for _, cmd in ipairs(hc_calls) do
+  if cmd[2] == 'send' then saw_send_call = true end
+end
+assert(not saw_send_call, '17j: hc send was not invoked after query failure')
+assert(#vim.api.nvim_buf_get_extmarks(send_buf, ns, 0, -1, {}) == 2,
+  '17j: failed query keeps both notes')
+mg.flush_store()
+local store_after_query_fail = read_store(send_store_path)
+local entries_after_query_fail = store_after_query_fail and store_after_query_fail.files[send_file] or {}
+assert(#entries_after_query_fail == 2, '17j: failed query keeps both store entries')
+
+-- 17k. hc send failure (e.g. blocked agent) warns with stderr detail and
+-- keeps the notes (nothing is removed unless delivery succeeded)
+seed_notes()
+stub_hc(own_terminal, { fake_terminal('tA', 'opencode', 'demo tab') },
+  { tA = fake_detail('tA', 'spA', 'tb1') })
+local base_system = vim.system
+vim.system = function(cmd, opts, on_exit)
+  if cmd[2] == 'send' then
+    send_calls[#send_calls + 1] = { address = cmd[3], text = cmd[4] }
+    local res = { code = 1, stdout = '', stderr = 'blocked: resolve the dialog first' }
+    if on_exit then on_exit(res) end
+    return { wait = function() return res end }
+  end
+  return base_system(cmd, opts, on_exit)
+end
+reset_warnings()
+mg.send_current_comment()
+assert(#send_calls == 1, '17k: send attempted')
+assert(#WARNINGS == 1 and WARNINGS[1]:find('failed to send to OpenCode', 1, true)
+    and WARNINGS[1]:find('blocked', 1, true),
+  '17k: send failure warns with stderr, got ' .. vim.inspect(WARNINGS))
+reset_warnings()
+assert(#vim.api.nvim_buf_get_extmarks(send_buf, ns, 0, -1, {}) == 2,
+  '17k: failed send keeps both notes in the buffer')
+mg.flush_store()
+local store_after_failed_send = read_store(send_store_path)
+local entries_after_failed_send = store_after_failed_send and store_after_failed_send.files[send_file] or {}
+assert(#entries_after_failed_send == 2, '17k: failed send keeps both notes in the store')
+
+-- 17l. send text respects include_code (same export formatter as clipboard)
+seed_notes()
+mg.setup { persist = true, json_path = send_store_path, project_root = send_dir,
+  include_code = true, context_lines = 0 }
+seed_notes()
+stub_hc(own_terminal, { fake_terminal('tA', 'opencode', 'demo tab') },
+  { tA = fake_detail('tA', 'spA', 'tb1') })
+reset_warnings()
+mg.send_current_comment()
+assert(#WARNINGS == 0 and #send_calls == 1, '17l: include_code send succeeds')
+assert(send_calls[1].text:find('  > local b = 2', 1, true),
+  '17l: sent note includes commented code line, got ' .. vim.inspect(send_calls[1].text))
+
+vim.system = saved_system
+vim.ui.select = saved_select
+vim.schedule = saved_schedule
+vim.env.HC_TERMINAL_ID = saved_terminal_env
+end
+test_send_to_opencode()
+
+-- ===========================================================================
+-- Store rename migration: default marginalis.json falls back to legacy
+-- marginalia.json once, writes the new store, then renames the old file to
+-- marginalia.json.migrated. Explicit json_path / existing new store / corrupt
+-- legacy / persist=false never migrate.
+-- ===========================================================================
+local function test_store_migration()
+  vim.fn.chdir(DATA)
+  local saved_xdg = vim.env.XDG_DATA_HOME
+
+  -- 1. legacy-only default path: migrate, write new store, rename old
+  local migration_root = DATA .. '/xdg_migration'
+  vim.fn.delete(migration_root, 'rf')
+  local migration_nvim_dir = migration_root .. '/nvim'
+  local migration_proj = migration_root .. '/proj'
+  vim.fn.mkdir(migration_nvim_dir, 'p')
+  vim.fn.mkdir(migration_proj, 'p')
+  vim.env.XDG_DATA_HOME = migration_root
+  local migration_file = migration_proj .. '/demo.lua'
+  write_file(migration_file, 'local a = 1\nlocal b = 2\n')
+  local legacy_path = migration_nvim_dir .. '/marginalia.json'
+  local new_path = migration_nvim_dir .. '/marginalis.json'
+  local legacy_payload = vim.json.encode {
+    version = 1,
+    files = {
+      [migration_file] = { { line = 2, end_line = 2, text = 'migrated note', anchor = 'local b = 2', uid = 7 } },
+    },
+  }
+  write_file(legacy_path, legacy_payload)
+  mg.setup { persist = true, project_root = migration_proj }
+  assert(mg._config().json_path == new_path,
+    'migration: default json_path is marginalis.json, got ' .. tostring(mg._config().json_path))
+  assert(vim.fn.filereadable(new_path) == 1, 'migration: new store written')
+  assert(vim.fn.filereadable(legacy_path) == 0, 'migration: old store renamed away')
+  assert(vim.fn.filereadable(legacy_path .. '.migrated') == 1,
+    'migration: old store marked .migrated')
+  assert(read_raw(legacy_path .. '.migrated') == legacy_payload,
+    'migration: .migrated preserves old bytes')
+  local migrated_store = read_store(new_path)
+  local migrated_entries = migrated_store and migrated_store.files[migration_file] or {}
+  assert(#migrated_entries == 1 and migrated_entries[1].text == 'migrated note',
+    'migration: entries copied to new store, got ' .. vim.inspect(migrated_entries))
+  local migrated_collected = mg.get_all_comments()
+  assert(#migrated_collected == 1 and migrated_collected[1].text == 'migrated note',
+    'migration: migrated notes are visible')
+
+  -- 2. new store already exists: legacy is ignored and untouched
+  local existing_root = DATA .. '/xdg_migration_existing'
+  vim.fn.delete(existing_root, 'rf')
+  local existing_nvim = existing_root .. '/nvim'
+  local existing_proj = existing_root .. '/proj'
+  vim.fn.mkdir(existing_nvim, 'p')
+  vim.fn.mkdir(existing_proj, 'p')
+  vim.env.XDG_DATA_HOME = existing_root
+  local existing_file = existing_proj .. '/demo.lua'
+  write_file(existing_file, 'local x = 1\n')
+  local existing_legacy = existing_nvim .. '/marginalia.json'
+  local existing_new = existing_nvim .. '/marginalis.json'
+  local existing_legacy_payload = vim.json.encode {
+    version = 1,
+    files = { [existing_file] = { { line = 1, end_line = 1, text = 'legacy note', anchor = 'local x = 1', uid = 1 } } },
+  }
+  local existing_new_payload = vim.json.encode {
+    version = 1,
+    files = { [existing_file] = { { line = 1, end_line = 1, text = 'new note', anchor = 'local x = 1', uid = 2 } } },
+  }
+  write_file(existing_legacy, existing_legacy_payload)
+  write_file(existing_new, existing_new_payload)
+  mg.setup { persist = true, project_root = existing_proj }
+  local existing_collected = mg.get_all_comments()
+  assert(#existing_collected == 1 and existing_collected[1].text == 'new note',
+    'migration: existing new store wins over legacy, got ' .. vim.inspect(existing_collected))
+  assert(vim.fn.filereadable(existing_legacy) == 1
+      and read_raw(existing_legacy) == existing_legacy_payload,
+    'migration: legacy untouched when new store exists')
+  assert(vim.fn.filereadable(existing_legacy .. '.migrated') == 0,
+    'migration: existing new store does not rename legacy')
+  assert(read_raw(existing_new) == existing_new_payload,
+    'migration: existing new store not rewritten')
+
+  -- 3. explicit json_path: no fallback to the legacy default path
+  local explicit_root = DATA .. '/xdg_migration_explicit'
+  vim.fn.delete(explicit_root, 'rf')
+  local explicit_nvim = explicit_root .. '/nvim'
+  local explicit_proj = explicit_root .. '/proj'
+  vim.fn.mkdir(explicit_nvim, 'p')
+  vim.fn.mkdir(explicit_proj, 'p')
+  vim.env.XDG_DATA_HOME = explicit_root
+  local explicit_legacy = explicit_nvim .. '/marginalia.json'
+  local explicit_json = explicit_root .. '/custom.json'
+  write_file(explicit_legacy, vim.json.encode {
+    version = 1,
+    files = { [explicit_proj .. '/demo.lua'] = { { line = 1, end_line = 1, text = 'legacy note', anchor = 'local x = 1', uid = 1 } } },
+  })
+  mg.setup { persist = true, json_path = explicit_json, project_root = explicit_proj }
+  assert(mg._config().json_path == explicit_json, 'migration: explicit json_path kept')
+  assert(vim.fn.filereadable(explicit_json) == 0, 'migration: explicit path not populated')
+  assert(vim.fn.filereadable(explicit_legacy) == 1
+      and vim.fn.filereadable(explicit_legacy .. '.migrated') == 0,
+    'migration: explicit path does not touch legacy default store')
+  assert(#mg.get_all_comments() == 0, 'migration: explicit path does not read legacy store')
+
+  -- 4. corrupt legacy: preserve bytes as .unreadable, do not create new store
+  local corrupt_root = DATA .. '/xdg_migration_corrupt'
+  vim.fn.delete(corrupt_root, 'rf')
+  local corrupt_nvim = corrupt_root .. '/nvim'
+  local corrupt_proj = corrupt_root .. '/proj'
+  vim.fn.mkdir(corrupt_nvim, 'p')
+  vim.fn.mkdir(corrupt_proj, 'p')
+  vim.env.XDG_DATA_HOME = corrupt_root
+  local corrupt_legacy = corrupt_nvim .. '/marginalia.json'
+  local corrupt_new = corrupt_nvim .. '/marginalis.json'
+  local corrupt_raw = '{ not valid json'
+  write_file(corrupt_legacy, corrupt_raw)
+  mg.setup { persist = true, project_root = corrupt_proj }
+  assert(vim.fn.filereadable(corrupt_new) == 0, 'migration: corrupt legacy does not create new store')
+  assert(vim.fn.filereadable(corrupt_legacy) == 1 and read_raw(corrupt_legacy) == corrupt_raw,
+    'migration: corrupt legacy left in place')
+  assert(vim.fn.filereadable(corrupt_legacy .. '.unreadable') == 1
+      and read_raw(corrupt_legacy .. '.unreadable') == corrupt_raw,
+    'migration: corrupt legacy bytes preserved as .unreadable')
+  assert(#mg.get_all_comments() == 0, 'migration: corrupt legacy loads empty store')
+
+  -- 5. persist=false: no cross-session state, no migration
+  local nopersist_root = DATA .. '/xdg_migration_nopersist'
+  vim.fn.delete(nopersist_root, 'rf')
+  local nopersist_nvim = nopersist_root .. '/nvim'
+  local nopersist_proj = nopersist_root .. '/proj'
+  vim.fn.mkdir(nopersist_nvim, 'p')
+  vim.fn.mkdir(nopersist_proj, 'p')
+  vim.env.XDG_DATA_HOME = nopersist_root
+  local nopersist_legacy = nopersist_nvim .. '/marginalia.json'
+  local nopersist_new = nopersist_nvim .. '/marginalis.json'
+  write_file(nopersist_legacy, vim.json.encode {
+    version = 1,
+    files = { [nopersist_proj .. '/demo.lua'] = { { line = 1, end_line = 1, text = 'persisted', anchor = 'x', uid = 1 } } },
+  })
+  mg.setup { persist = false, project_root = nopersist_proj }
+  assert(vim.fn.filereadable(nopersist_new) == 0, 'migration: persist=false writes nothing')
+  assert(vim.fn.filereadable(nopersist_legacy) == 1
+      and vim.fn.filereadable(nopersist_legacy .. '.migrated') == 0,
+    'migration: persist=false does not touch legacy store')
+  assert(#mg.get_all_comments() == 0, 'migration: persist=false has no store entries')
+
+  -- Clean break: old module path is gone
+  assert(not pcall(require, 'marginalia'), 'rename: old require("marginalia") is removed')
+
+  vim.env.XDG_DATA_HOME = saved_xdg
+end
+test_store_migration()
 
 print('CORE TESTS PASSED')
 vim.cmd('qa!')

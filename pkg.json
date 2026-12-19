@@ -1,5 +1,5 @@
 {
-  "name": "marginalia.nvim",
+  "name": "marginalis.nvim",
   "description": "Margin notes for code review in Neovim: comments anchored to code lines, exported as ready-to-paste LLM context.",
   "license": "MIT",
   "engines": {
@@ -7,6 +7,6 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/gaxeliy/marginalia.nvim"
+    "url": "https://github.com/gaxeliy/marginalis.nvim"
   }
 }
