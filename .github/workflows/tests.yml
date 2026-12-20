@@ -13,6 +13,24 @@ permissions:
   contents: read
 
 jobs:
+  static:
+    name: Static analysis (LuaLS)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: rhysd/action-setup-vim@v1
+        with:
+          neovim: true
+          version: stable
+      - name: Install lua-language-server
+        run: |
+          mkdir -p "$RUNNER_TEMP/luals"
+          curl -fsSL https://github.com/LuaLS/lua-language-server/releases/download/3.19.4/lua-language-server-3.19.4-linux-x64.tar.gz \
+            | tar -xz -C "$RUNNER_TEMP/luals"
+          echo "$RUNNER_TEMP/luals/bin" >> "$GITHUB_PATH"
+      - name: LuaLS check
+        run: tests/static.sh
+
   test:
     name: Neovim ${{ matrix.nvim }}
     runs-on: ubuntu-latest
@@ -31,6 +49,26 @@ jobs:
         run: nvim --version | head -1
       - name: Test suite
         run: tests/run.sh
+
+  integration:
+    name: Integrations (Telescope + Diffview)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: rhysd/action-setup-vim@v1
+        with:
+          neovim: true
+          version: stable
+      - name: Install optional plugins
+        run: |
+          plugdir="$HOME/.local/share/nvim/site/pack/core/opt"
+          mkdir -p "$plugdir"
+          git clone --depth 1 https://github.com/nvim-lua/plenary.nvim "$plugdir/plenary.nvim"
+          git clone --depth 1 https://github.com/nvim-telescope/telescope.nvim "$plugdir/telescope.nvim"
+          git clone --depth 1 https://github.com/nvim-tree/nvim-web-devicons "$plugdir/nvim-web-devicons"
+          git clone --depth 1 https://github.com/sindrets/diffview.nvim "$plugdir/diffview.nvim"
+      - name: Integration suite (skips forbidden)
+        run: REQUIRE_INTEGRATIONS=1 tests/run.sh
 
   mutation:
     name: Mutation testing (stable)

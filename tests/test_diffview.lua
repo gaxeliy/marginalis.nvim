@@ -2,10 +2,25 @@
 -- Requires diffview.nvim loadable on the runtimepath; if absent (or its
 -- deps are missing), prints a WARNING and skips (per project policy).
 -- When present, runs a REAL diff view scenario and asserts hard.
-local DATA = '/tmp/opencode/mg_dv_data'
+local DATA = '/tmp/opencode/mg_dv_data_' .. vim.fn.getpid()
 vim.fn.delete(DATA, 'rf')
 vim.fn.mkdir(DATA, 'p')
 vim.opt.runtimepath:prepend(vim.fn.getcwd())
+
+-- Hermetic clipboard: CI runners have no clipboard provider, so export must
+-- use a Lua-function g:clipboard that round-trips in-process.
+local clipboard_store = {}
+local function fake_copy(lines) clipboard_store = lines end
+local function fake_paste() return { clipboard_store, 'v' } end
+vim.g.clipboard = {
+  name = 'marginalis-diffview-test-clipboard',
+  copy = { ['+'] = fake_copy, ['*'] = fake_copy },
+  paste = { ['+'] = fake_paste, ['*'] = fake_paste },
+  cache_enabled = false,
+}
+vim.api.nvim_create_autocmd('VimLeavePre', {
+  callback = function() vim.fn.delete(DATA, 'rf') end,
+})
 
 local function find_dir(name)
   local candidates = {

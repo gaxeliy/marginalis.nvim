@@ -1,6 +1,6 @@
 *marginalis.txt*	Margin notes for code review in Neovim
-                                                     *marginalis.nvim*
-                                                     v0.1.0
+	                                            *marginalis* *marginalis.nvim*
+	                                            v0.2.0
 
 marginalis.nvim leaves comments anchored to code lines, navigates between
 them, exports everything to the system clipboard as ready-to-paste LLM
@@ -18,7 +18,8 @@ CONTENTS                                             *marginalis-contents*
     7. Send to OpenCode (Herdr) ............ |marginalis-send|
     8. Persistence ......................... |marginalis-persistence|
     9. Health .............................. |marginalis-health|
-   10. License ............................. |marginalis-license|
+   10. Upgrade from 0.1.x .................. |marginalis-upgrade|
+   11. License ............................. |marginalis-license|
 
 
 ==============================================================================
@@ -28,23 +29,36 @@ Comments are extmarks: a `⚑` sign in the signcolumn and a virt_lines banner
 below the target line (the review-tool convention — a note on line 1 stays
 visible). Multi-line notes get a range marker: a muted tint under the whole
 range (`range_marker = 'tint'`, the default), `│` continuators in the
-signcolumn (`'signs'`), or both (`'both'`). The note text hangs below the
-range END (the GitHub/VSCode review-thread convention: the tinted block
-stays contiguous, the note reads after it).
+signcolumn (`'signs'`, low priority so gitsigns/LSP always win a contested
+line), or both (`'both'`). The note text hangs below the range END (the
+GitHub/VSCode review-thread convention: the tinted block stays contiguous, the
+note reads after it), and the tint spans every line of the range including its
+last line.
 
 Add a note with `<leader>Ra` in normal mode (current line) or visual mode
 (the selection becomes a line range). Comment payloads live in a Lua table
 keyed by the extmark id, the same approach |vim.diagnostic| uses.
 
+A floating preview (non-focusable, above the cursor) shows the note addressed
+by the cursor; enable `preview.on_hover` to open it on |CursorHold|.
+
+The review buffer (`<leader>Rb`) lists every note in one editable draft
+buffer. There is NO two-way sync: edits in the review copy live only there and
+are never written back to the canonical notes or the store. `gy` copies the
+(edited) review copy, `<CR>` jumps to the note under the cursor, `q` closes
+the review window.
+
 ==============================================================================
 2. REQUIREMENTS                                      *marginalis-requirements*
 
 - Neovim >= 0.10
-- Telescope is optional. When it is missing or fails to start, the quickfix
-  list is used instead. Telescope's own Neovim requirement applies (e.g.
-  telescope.nvim as of 2026 needs Neovim >= 0.11.7).
+- Telescope is optional. When it is missing or fails to load/start (including
+  a partial install), the quickfix list is used instead. Telescope's own
+  Neovim requirement applies (e.g. telescope.nvim as of 2026 needs
+  Neovim >= 0.11.7).
 - A clipboard provider for the `+` register (X11/Wayland: `xclip`/`wl-copy`;
-  see `:checkhealth provider`).
+  see `:checkhealth provider`). When none is available, export and
+  `copy_review` warn and fall back to the unnamed register.
 - OpenCode + Herdr are optional: sending notes (`|marginalis-send|`) needs
   the `hc` CLI in `PATH` and Neovim running inside a Herdr terminal.
 
@@ -68,48 +82,65 @@ keyed by the extmark id, the same approach |vim.diagnostic| uses.
         next      = ']R',
         prev      = '[R',
       },
-      sign_text = '⚑',
+      sign_text = '⚑',         -- 1-2 display cells, single-line
       range_marker = 'tint',   -- 'tint' | 'signs' | 'both'
       include_code = false,    -- export: append the code lines ("  > ")
       context_lines = 0,       -- export: +/- N context lines ("  ~ ") and
                                -- also the code lines ("  > ") when > 0
       persist = true,
-      json_path = nil,         -- default: stdpath('data')/marginalis.json
-      project_root = nil,      -- default: the directory nvim was opened in
+      json_path = nil,         -- default: stdpath('data')/marginalis.json;
+                               -- relative paths resolve at setup
+      project_root = nil,      -- default: cwd at setup; relative paths are
+                               -- normalized to absolute
       preview = {
         on_hover = false,
         border = 'rounded',
       },
-      telescope = {},          -- overrides for pickers.new()
+      telescope = {},          -- merged over picker defaults
     }
 <
 
-Set any keymap to `false` to disable it. `include_code` and
-`preview.on_hover` are opt-in.
+Set any keymap to `false` to disable it; `keymaps = false` disables all.
+`include_code` and `preview.on_hover` are opt-in. Invalid option values are
+validated and fall back to safe defaults with a warning (e.g. `sign_text`
+longer than two cells or with control characters, negative/fractional
+`context_lines`, invalid `json_path`, unknown `range_marker`).
 
 PROJECT SCOPE                                    *marginalis-project-scope*
 
-The store is one global JSON keyed by absolute file path, but every "work
-on one project at a time" feature is scoped to the directory Neovim was
-opened in (`project_root`, captured at setup): export, sending all notes,
-the review buffer, the picker, and clear-all only see notes whose files
-live under that root. Notes from other projects stay in the store and can
-never be wiped by accident.
+The store is one global JSON keyed by absolute file path, but project-wide
+operations are scoped to `project_root`, captured at setup (default: the cwd at
+setup) and normalized to an absolute path. Relative `project_root` values are
+resolved against the cwd at setup; later `:cd`/autochdir never rescopes it.
+
+- Project-wide operations (`get_all_comments()`, export, send-all, review
+  buffer, picker, `<leader>RC`) only see notes whose files live under
+  `project_root`. Notes from other projects stay in the global store, are
+  invisible here, and are untouched by `clear_project_comments()`.
+- Current-buffer operations (add/edit/clear/toggle/preview/next/prev and
+  `send_current_comment`) work on any normal file buffer, even outside
+  `project_root`. Display paths (`relpath`) are relative to `project_root` when
+  the file is under it, otherwise home-relative/absolute — never cwd-relative,
+  so headers and exports stay stable after `:cd`.
+- Setting `project_root` to `/` or `$HOME` makes everything under it in scope
+  (clear-all/export/send-all may touch unrelated projects). Setup warns about
+  such broad roots; prefer an explicit project directory in monorepos or
+  session managers.
 
 ==============================================================================
 4. KEYMAPS                                            *marginalis-keymaps*
 
 `<leader>Ra`  add note (normal = current line, visual = range)
-`<leader>Re`  edit note on the current line
-`<leader>Rc`  clear note on the current line
+`<leader>Re`  edit note on the current line or range
+`<leader>Rc`  clear note on the current line or range
 `<leader>RC`  clear ALL notes in the current project
-`<leader>Rx`  export all notes to the clipboard
+`<leader>Rx`  export all project notes to the clipboard
 `<leader>Rs`  send current note to OpenCode via Herdr and remove it
 `<leader>RS`  send ALL project notes to OpenCode via Herdr and remove them
 `<leader>Rp`  pick notes (Telescope / quickfix)
-`<leader>Rb`  review buffer: all notes in one editable place
+`<leader>Rb`  review buffer: all notes in one editable draft
 `<leader>Rt`  toggle note visibility in the current buffer
-`<leader>Rv`  floating preview of the note on the current line
+`<leader>Rv`  floating preview of the note on the current line or range
 `]R` / `[R`   next / previous (visible) note in the buffer
 
 For a multi-line note, edit/clear/preview/send work from any line of its
@@ -117,7 +148,9 @@ range (the anchor line is used for headers and export); adding a note still
 checks only the anchor line for duplicates.
 
 Inside the review buffer: `gy` copies the (edited) review copy to the `+`
-register, `<CR>` jumps to the note under the cursor, `q` closes.
+register (or falls back to the unnamed register with a warning), `<CR>` jumps
+to the note under the cursor, `q` closes the review window. Review edits are
+never synced back to the canonical notes.
 
 ==============================================================================
 5. API                                                    *marginalis-api*
@@ -155,9 +188,13 @@ register, `<CR>` jumps to the note under the cursor, `q` closes.
 <
 
 With `include_code = true` each entry also gets the commented lines
-(prefixed `  > `). With `context_lines = N` each entry also gets +/- N
-context lines (prefixed `  ~ `) and the commented code lines (`  > `), even
-when `include_code = false`.
+(prefixed `  > `). With `context_lines = N` each entry also gets up to N lines
+of context before and after it (prefixed `  ~ `) and the commented code lines
+(`  > `), even when `include_code = false`.
+
+If no clipboard provider is available, export and `copy_review` warn and put
+the text in the unnamed register; `+` is left untouched. See
+`:checkhealth provider` and `:checkhealth marginalis`.
 
 ==============================================================================
 7. SEND TO OPENCODE (HERDR)                               *marginalis-send*
@@ -174,7 +211,8 @@ Targeting:
 - Only the current tab and other tabs of the current space are searched.
   The current tab wins; if it has no OpenCode terminal, another tab of the
   same space is used. Other spaces are never searched.
-- The Neovim terminal itself and sub-agents (`parent ~= nil`) are excluded.
+- The Neovim terminal itself and sub-agents (`parent ~= nil`; JSON `null`
+  means a root terminal) are excluded.
 - Exactly one candidate in the winning scope is used immediately; multiple
   candidates open `vim.ui.select` (Herdr location label, status, cwd,
   terminal address).
@@ -185,7 +223,10 @@ Targeting:
 Sending uses the same format as `export_to_clipboard`: send-all sends the
 project export, send-current sends just the cursor note's entry (both respect
 `include_code` and `context_lines`). After a successful `hc send`, the sent
-notes are removed from their buffers and the store. Cancelling the picker or
+notes are removed from their buffers and the store, unless a note was edited
+while the async send was in flight (the edited note is kept). Herdr queries
+and sends are bounded by timeouts (10s total for target resolution, 10s per
+send); a timed-out send warns and keeps the notes. Cancelling the picker or
 any failure keeps the notes untouched. `hc send` refuses to type into a
 blocked agent unless forced; the plugin never forces it — resolve the
 agent's dialog first.
@@ -194,35 +235,68 @@ agent's dialog first.
 8. PERSISTENCE                                  *marginalis-persistence*
 
 - File: `stdpath('data')/marginalis.json`, format
-  `{"version":1,"files":{...}}`.
+  `{"version":1,"files":{...}}`. Relative `json_path` values resolve at setup;
+  the parent directory must already exist and be writable (the plugin does not
+  create it, and a save into a missing directory reports an error).
 - One-time migration: if the default `marginalis.json` is absent and a legacy
   `marginalia.json` exists, its notes are loaded, written to
   `marginalis.json`, and the old file is renamed to `marginalia.json.migrated`.
   An explicitly configured `json_path` is used as is (no fallback), and an
   existing new store is never replaced by the legacy one.
-- Writes are crash-safe: the new content is written to a `tmp` file, the
-  previous content is copied to `.bak`, then the `tmp` file is renamed over
-  the store.
-- Foreign/corrupt stores are ignored: the plugin loads an empty store and
-  never crashes; unreadable bytes are preserved as `<path>.unreadable`.
+- Writes are crash-safe: the new content is written to a per-process temp
+  file (`<path>.tmp.<pid>`), the previous content is copied to `.bak` only
+  when it decodes as a valid version-1 store (a corrupt current file never
+  destroys the last good `.bak`), then the temp file is renamed over the
+  store. The live file is never momentarily absent and a directory-shaped
+  path is never replaced. Failed writes notify an error.
+- An existing store that cannot be read (permissions/IO error or a directory)
+  blocks persistence for that run: the plugin warns and refuses to overwrite
+  it. `:checkhealth marginalis` reports a directory-shaped `json_path` as an
+  error. A corrupt-but-readable store loads as empty and its non-empty bytes
+  are preserved once as `<path>.unreadable` before any later save can replace
+  them (empty files are not copied; a failed preservation write warns).
+- Foreign/corrupt store shapes are ignored: the plugin loads an empty store
+  and never crashes. Hostile entry values (negative/fractional/NaN/inf/huge
+  or duplicate uids, bad lines, non-string context) are sanitized or remapped
+  to fresh positive uids; `uid == 0` / missing uids are reassigned.
 - Restore stores up to 3 trimmed context lines before and after the anchor.
   On reload the anchor line is searched across the whole buffer; matching
-  context lines rank candidates, and ties pick the line closest to the
-  stored position. Legacy entries without context fall back to whole-buffer
-  anchor search.
+  context lines rank candidates, and ties pick the line closest to the stored
+  position. Legacy entries without context fall back to whole-buffer anchor
+  search. Live edits shift a range note's `end_line` with its anchor and clamp
+  to EOF.
 - Two concurrent Neovim instances both writing the store: last write wins
   (documented limitation).
+- Re-running `setup()` is a reload: pending debounced changes are cancelled
+  and flushed to the previous store, preview/review UI is closed, the
+  configured store is reloaded, loaded buffers with stored notes are
+  re-rendered, and live notes in buffers absent from the new store are kept
+  with colliding uids remapped and healed on the next collection. Visibility
+  toggles survive only for notes that still exist.
 
 ==============================================================================
 9. HEALTH                                              *marginalis-health*
 
-Run `:checkhealth marginalis` to verify the Neovim version, the setup
-state, store writability, the clipboard provider, and optional
-integrations (Telescope, which-key, Herdr/`hc`).
+Run `:checkhealth marginalis` to verify the Neovim version, the setup state,
+store writability/shape, the clipboard provider (including invalid
+`g:clipboard` handling), and optional integrations (Telescope, which-key,
+Herdr/`hc`).
 
 ==============================================================================
-10. LICENSE                                           *marginalis-license*
+10. UPGRADE FROM 0.1.x                                *marginalis-upgrade*
 
-MIT. See the LICENSE file in the repository.
+- The module/plugin was renamed from `marginalia` to `marginalis`:
+  use `require('marginalis')` and `:checkhealth marginalis`.
+- The default store was renamed from `marginalia.json` to `marginalis.json`.
+  On first start, a legacy default `marginalia.json` is migrated once to
+  `marginalis.json` and renamed to `marginalia.json.migrated`; an explicit
+  `json_path` has no legacy fallback.
+- Public functions, options and keymaps are otherwise unchanged.
+
+==============================================================================
+11. LICENSE                                           *marginalis-license*
+
+MITNC-1.0 (MIT + No Claude License). See the LICENSE file in the repository.
+The license excludes Anthropic, PBC and its affiliates from all rights.
 
 vim:tw=78:ts=8:sw=4:sts=4:et:ft=help:norl:

@@ -6,9 +6,12 @@
 --   2. get_all_comments() afterwards always returns a sane, sorted list
 --   3. flush_store() never crashes
 -- Deterministic: math.randomseed is fixed, so every run mutates identically.
-local DATA = '/tmp/opencode/mg_fuzz_data'
+local DATA = '/tmp/opencode/mg_fuzz_data_' .. vim.fn.getpid()
 vim.fn.delete(DATA, 'rf')
 vim.fn.mkdir(DATA, 'p')
+vim.api.nvim_create_autocmd('VimLeavePre', {
+  callback = function() vim.fn.delete(DATA, 'rf') end,
+})
 vim.opt.runtimepath:prepend(vim.fn.getcwd())
 
 local mg = require('marginalis')
@@ -93,6 +96,22 @@ for i = 1, iterations do
       if comments[j].abspath == comments[j - 1].abspath then
         assert(comments[j].line >= comments[j - 1].line, 'collection must stay sorted')
       end
+    end
+    for _, c in ipairs(comments) do
+      assert(type(c.uid) == 'number' and c.uid >= 1 and c.uid % 1 == 0,
+        'collected uid must be a positive integer')
+      assert(type(c.line) == 'number' and c.line >= 1 and c.end_line >= c.line,
+        'collected range must be sane')
+      assert(type(c.text) == 'string' and c.text ~= '', 'collected text must be non-empty')
+    end
+    if payload == VALID then
+      local found = false
+      for _, c in ipairs(comments) do
+        if c.abspath == target and c.line == 2 and c.text == 'seeded note' then
+          found = true
+        end
+      end
+      assert(found, 'valid control payload must actually load the seeded note')
     end
     mg.flush_store()
   end)

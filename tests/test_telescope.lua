@@ -5,9 +5,12 @@
 -- Queued nvim_input keys are NOT dispatched while vim.wait() is polling
 -- (verified), so the test drives the picker through a defer_fn step chain:
 -- every state assertion inside a step is synchronous and factual.
-local DATA = '/tmp/opencode/mg_tsl_data'
+local DATA = '/tmp/opencode/mg_tsl_data_' .. vim.fn.getpid()
 vim.fn.delete(DATA, 'rf')
 vim.fn.mkdir(DATA, 'p')
+vim.api.nvim_create_autocmd('VimLeavePre', {
+  callback = function() vim.fn.delete(DATA, 'rf') end,
+})
 vim.opt.runtimepath:prepend(vim.fn.getcwd())
 
 local function find_dir(name)

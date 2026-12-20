@@ -1,19 +1,12 @@
 -- :checkhealth marginalis — verifies the environment the plugin runs in.
 -- The module path follows the :checkhealth convention:
 -- lua/marginalis/health.lua, entry point M.check().
+local clipboard = require 'marginalis.clipboard'
+
 local M = {}
 
-local function clipboard_provider()
-  if vim.g.clipboard ~= nil then
-    return 'g:clipboard (user-defined provider)'
-  end
-  local ok, exe = pcall(vim.fn['provider#clipboard#Executable'])
-  if ok and type(exe) == 'string' and exe ~= '' then
-    return exe
-  end
-  return nil
-end
-
+---@param cfg MarginalisConfig
+---@return nil
 local function check_persistence(cfg)
   if not cfg.persist then
     vim.health.ok('persist = false: comments are session-only')
@@ -23,21 +16,34 @@ local function check_persistence(cfg)
   local dir = vim.fn.fnamemodify(path, ':h')
   if vim.fn.isdirectory(dir) == 0 then
     vim.health.warn('store directory does not exist yet: ' .. dir,
-      { 'It will be created on the first save when possible' })
+      { 'Create it before saving comments (the plugin does not create it automatically)' })
     return
   end
   if vim.fn.filewritable(dir) ~= 2 then
     vim.health.error('store directory is not writable: ' .. dir)
     return
   end
-  if vim.fn.filereadable(path) == 1 and vim.fn.filewritable(path) ~= 1 then
-    vim.health.error('store file is not writable: ' .. path)
+  if vim.fn.isdirectory(path) == 1 then
+    vim.health.error('store path is a directory: ' .. path)
     return
+  end
+  if vim.fn.filereadable(path) == 1 then
+    if vim.fn.filewritable(path) ~= 1 then
+      vim.health.error('store file is not writable: ' .. path)
+      return
+    end
+  else
+    local st = vim.uv.fs_stat(path)
+    if st and st.type == 'file' then
+      vim.health.error('store file is not readable: ' .. path)
+      return
+    end
   end
   vim.health.ok('store: ' .. path)
 end
 
 --- Entry point called by `:checkhealth marginalis`.
+---@return nil
 function M.check()
   vim.health.start('marginalis')
 
@@ -54,6 +60,7 @@ function M.check()
     vim.health.error('the marginalis module failed to load: ' .. tostring(mg))
     return
   end
+  ---@type MarginalisConfig?
   local cfg = mg._config()
   if cfg == nil then
     vim.health.warn('setup() has not been called', {
@@ -64,7 +71,7 @@ function M.check()
     check_persistence(cfg)
   end
 
-  local provider = clipboard_provider()
+  local provider = clipboard.provider()
   if provider then
     vim.health.ok('clipboard provider for "+": ' .. provider)
   else
@@ -74,12 +81,18 @@ function M.check()
     })
   end
 
-  if pcall(require, 'telescope') then
-    vim.health.ok('telescope.nvim found: picker enabled')
+  local telescope_ok = pcall(require, 'telescope.pickers')
+    and pcall(require, 'telescope.finders')
+    and pcall(require, 'telescope.actions')
+    and pcall(require, 'telescope.actions.state')
+    and pcall(require, 'telescope.config')
+  if telescope_ok then
+    vim.health.ok('telescope.nvim found: picker enabled (quickfix fallback on errors)')
   else
-    vim.health.info('telescope.nvim not found: the quickfix fallback is used')
+    vim.health.info('telescope.nvim not found or failed to load: the quickfix fallback is used')
   end
-  if pcall(require, 'which-key') then
+  local ok_wk, wk = pcall(require, 'which-key')
+  if ok_wk and type(wk.add) == 'function' then
     vim.health.ok('which-key.nvim found: [R]eview group label')
   else
     vim.health.info('which-key.nvim not found (optional)')

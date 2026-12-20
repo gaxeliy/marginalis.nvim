@@ -1,7 +1,7 @@
 {
   "name": "marginalis.nvim",
   "description": "Margin notes for code review in Neovim: comments anchored to code lines, exported as ready-to-paste LLM context.",
-  "license": "MIT",
+  "license": "LicenseRef-MITNC-1.0",
   "engines": {
     "nvim": ">=0.10.0"
   },
